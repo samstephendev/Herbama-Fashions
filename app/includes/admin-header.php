@@ -14,7 +14,7 @@ if (!class_exists('Session')) {
 }
 
 // ── Admin Security Guard (MANDATORY on every admin page) ─────────────────────
-Session::requireAdminPanel(); // 404 for non-admins (pages also call this before POST handling)
+Session::requireAdmin();
 
 $adminId    = (int) Session::userId();
 $adminName  = (string) ($_SESSION['user_name'] ?? 'Admin');

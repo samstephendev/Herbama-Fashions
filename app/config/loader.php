@@ -203,27 +203,32 @@ $siteUrl    = (string)env_setting('SITE_URL', '', $fileConfig);
 if (empty($siteUrl)) {
     $scheme = isHttps() ? 'https' : 'http';
     $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
-    
-    // Auto-detect the app's base path (subfolder installs) from the web root, not from the
-    // current script's folder — otherwise pages in /admin or /api would get '/admin' or
-    // '/api' baked into every generated link (e.g. /admin/admin/orders.php).
+
+    // Auto-detect public_html web root (strip /admin or /api sub-paths if invoked from a subfolder script)
     $scriptDir = '';
     if (!empty($_SERVER['SCRIPT_NAME'])) {
-        $dir = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME']));
+        $scriptName = str_replace('\\', '/', (string)$_SERVER['SCRIPT_NAME']);
+        $dir = str_replace('\\', '/', dirname($scriptName));
         $scriptDir = ($dir === '/' || $dir === '.') ? '' : rtrim($dir, '/');
 
-        // Folder of the running script relative to public_html (e.g. '/admin', '/api', or '').
-        $publicRoot = realpath(BASE_ROOT . '/public_html');
-        $scriptFile = !empty($_SERVER['SCRIPT_FILENAME']) ? realpath((string)$_SERVER['SCRIPT_FILENAME']) : false;
-        if ($publicRoot !== false && $scriptFile !== false) {
-            $publicRoot = str_replace('\\', '/', $publicRoot);
-            $scriptRel  = str_replace('\\', '/', dirname($scriptFile));
-            if (str_starts_with($scriptRel . '/', $publicRoot . '/')) {
-                $relDir = substr($scriptRel, strlen($publicRoot)); // '' or '/admin'
+        $publicRootReal = realpath(BASE_ROOT . '/public_html');
+        $scriptFileReal = !empty($_SERVER['SCRIPT_FILENAME']) ? realpath((string)$_SERVER['SCRIPT_FILENAME']) : false;
+        if ($publicRootReal !== false && $scriptFileReal !== false) {
+            $pubNorm  = rtrim(str_replace('\\', '/', $publicRootReal), '/');
+            $fileNorm = str_replace('\\', '/', $scriptFileReal);
+            $isWin    = (DIRECTORY_SEPARATOR === '\\');
+            $inPublic = $isWin
+                ? (stripos($fileNorm, $pubNorm . '/') === 0)
+                : str_starts_with($fileNorm, $pubNorm . '/');
+            if ($inPublic) {
+                $relDir = str_replace('\\', '/', dirname(substr($fileNorm, strlen($pubNorm))));
+                $relDir = ($relDir === '/' || $relDir === '.') ? '' : rtrim($relDir, '/');
                 if ($relDir !== '' && str_ends_with($scriptDir, $relDir)) {
-                    $scriptDir = substr($scriptDir, 0, -strlen($relDir));
+                    $scriptDir = substr($scriptDir, 0, strlen($scriptDir) - strlen($relDir));
                 }
             }
+        } elseif ($scriptDir !== '' && preg_match('#^(.*/)?(admin|api)$#', $scriptDir, $m)) {
+            $scriptDir = rtrim($m[1] ?? '', '/');
         }
     }
     $siteUrl = rtrim($scheme . '://' . $host . $scriptDir, '/');

@@ -340,6 +340,13 @@ require_once APP_ROOT . '/includes/header.php';
     <div class="account-greeting">
         <h1>Welcome, <?= e(explode(' ', $user['full_name'])[0]) ?>!</h1>
         <p><?= e($user['email']) ?> &nbsp;·&nbsp; <span class="role-badge"><?= e(ucfirst($user['role'])) ?></span></p>
+        <?php if ($user['role'] === 'admin'): ?>
+            <div style="margin-top:0.75rem;">
+                <a href="<?= e(url('/admin/index.php')) ?>" class="btn-primary" style="display:inline-flex;align-items:center;gap:0.5rem;text-decoration:none;background:var(--color-maroon);border:2px solid var(--color-gold);color:#fff;padding:0.6rem 1.4rem;border-radius:50px;box-shadow:0 3px 10px rgba(201,162,75,0.3);font-size:0.9rem;">
+                    ⚙️ Open Admin Dashboard &rarr;
+                </a>
+            </div>
+        <?php endif; ?>
     </div>
 
     <!-- Flash messages -->
@@ -352,6 +359,9 @@ require_once APP_ROOT . '/includes/header.php';
 
     <!-- Tab navigation -->
     <nav class="account-tabs" aria-label="Account sections">
+        <?php if ($user['role'] === 'admin'): ?>
+            <a href="<?= url('/admin/index.php') ?>" style="background:rgba(201,162,75,0.15);color:var(--color-maroon);font-weight:700;border:1.5px solid rgba(201,162,75,0.4);">⚙️ Admin Dashboard</a>
+        <?php endif; ?>
         <a href="<?= url('/account.php?tab=profile') ?>"    class="<?= $tab === 'profile'    ? 'active' : '' ?>">👤 Profile</a>
         <a href="<?= url('/account.php?tab=addresses') ?>"  class="<?= $tab === 'addresses'  ? 'active' : '' ?>">📍 My Addresses</a>
         <a href="<?= url('/account.php?tab=orders') ?>"     class="<?= $tab === 'orders'     ? 'active' : '' ?>">📦 Order History</a>

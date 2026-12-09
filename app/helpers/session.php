@@ -104,39 +104,55 @@ class Session
         }
     }
 
-    /** Require admin role; redirect with error if not. */
+    /**
+     * Require active admin role; enforce no-cache/noindex headers, verify live DB
+     * status, hard-block non-GET requests with 403, and redirect GETs to login.
+     */
     public static function requireAdmin(): void
     {
-        if (!self::isAdmin()) {
-            http_response_code(403);
-            self::flash('error', 'Access denied.');
-            header('Location: ' . SITE_URL . '/');
+        if (!headers_sent()) {
+            header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0, private');
+            header('Pragma: no-cache');
+            header('Expires: 0');
+            header('X-Robots-Tag: noindex, nofollow');
+        }
+
+        $isAuthorized = self::isAdmin();
+
+        // Live database check: ensure admin account still exists, is active, and still holds admin role
+        if ($isAuthorized && function_exists('db') && !defined('TEST_SUITE_RUNNING')) {
+            try {
+                $stmt = db()->prepare('SELECT role, is_blocked FROM users WHERE id = :id LIMIT 1');
+                $stmt->execute([':id' => (int) $_SESSION['user_id']]);
+                $row = $stmt->fetch();
+                if (!$row || ($row['role'] ?? '') !== 'admin' || (int) ($row['is_blocked'] ?? 1) === 1) {
+                    self::logout();
+                    $isAuthorized = false;
+                }
+            } catch (Throwable $e) {
+                error_log('[Session::requireAdmin] DB role check failed: ' . $e->getMessage());
+                $isAuthorized = false;
+            }
+        }
+
+        if (!$isAuthorized) {
+            $method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
+            if ($method !== 'GET' && $method !== 'HEAD') {
+                http_response_code(403);
+                exit('Administrator access required.');
+            }
+
+            self::flash('error', 'Administrator access required. Please sign in with an admin account.');
+            $rawDest = (string) ($_SERVER['REQUEST_URI'] ?? '/admin/index.php');
+            $dest = (str_starts_with($rawDest, '/') && !str_starts_with($rawDest, '//') && !str_starts_with($rawDest, '/\\') && !preg_match('/[\r\n\0]/', $rawDest))
+                ? $rawDest
+                : '/admin/index.php';
+
+            $loginPath = '/login.php?next=' . urlencode($dest);
+            $loginDest = function_exists('url') ? url($loginPath) : (SITE_URL . $loginPath);
+            header('Location: ' . $loginDest, true, 302);
             exit;
         }
-    }
-
-    /**
-     * Guard for every page under /admin. MUST run before any POST handling.
-     * Non-admins (guests and customers) get a plain 404 so the panel stays hidden;
-     * admins sign in through the normal /login.php, which routes them to the dashboard.
-     */
-    public static function requireAdminPanel(): void
-    {
-        if (!headers_sent()) {
-            header('X-Robots-Tag: noindex, nofollow', true);
-        }
-        if (self::isAdmin()) {
-            return;
-        }
-        if (!headers_sent()) {
-            http_response_code(404);
-            header('Content-Type: text/html; charset=utf-8');
-            header('Cache-Control: no-store');
-        }
-        echo '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>404 Not Found</title>'
-            . '<meta name="robots" content="noindex, nofollow"></head><body>'
-            . '<h1>Not Found</h1><p>The requested URL was not found on this server.</p></body></html>';
-        exit;
     }
 
     /** Get the current user's ID or null. */

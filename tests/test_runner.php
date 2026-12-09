@@ -1016,7 +1016,7 @@ report("register/reset pages no longer call missing Sanitize::text()", !str_cont
 $guardOk = true;
 foreach (glob(BASE_ROOT . '/public_html/admin/*.php') as $adminFile) {
     $src = file_get_contents($adminFile);
-    $g = strpos($src, 'Session::requireAdminPanel();');
+    $g = strpos($src, 'Session::requireAdmin();');
     $p = strpos($src, "\$_SERVER['REQUEST_METHOD']");
     if ($g === false || ($p !== false && $p < $g)) {
         $guardOk = false;
