@@ -55,14 +55,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // 5. Password strength validation
     if (empty($postErrors)) {
-        if (strlen($newPassword) < 8) {
-            $postErrors[] = 'Password must be at least 8 characters long.';
-        } elseif (!preg_match('/[A-Z]/', $newPassword)) {
-            $postErrors[] = 'Password must contain at least one uppercase letter.';
-        } elseif (!preg_match('/[a-z]/', $newPassword)) {
-            $postErrors[] = 'Password must contain at least one lowercase letter.';
-        } elseif (!preg_match('/[0-9]/', $newPassword)) {
-            $postErrors[] = 'Password must contain at least one number.';
+        if (($pwError = Sanitize::passwordError($newPassword)) !== null) {
+            $postErrors[] = $pwError;
         }
 
         if ($newPassword !== $confirmPassword) {

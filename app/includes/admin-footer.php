@@ -87,6 +87,7 @@ document.addEventListener('keydown', (e) => {
     }
 });
 </script>
+<script src="<?= e(asset('js/password-fields.js') . '?v=' . (@filemtime(BASE_ROOT . '/public_html/assets/js/password-fields.js') ?: '1')) ?>"></script>
 
 </body>
 </html>
