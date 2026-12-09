@@ -196,7 +196,15 @@ $pageDesc = isset($pageDesc) ? e($pageDesc) : 'Adorable handcrafted kidswear for
 
             <!-- Account -->
             <?php if (Session::isLoggedIn()): ?>
-                <a href="<?= e(url('/account/profile.php')) ?>" class="nav-icon-btn" aria-label="My Account" title="Hi, <?= e($_SESSION['user_name'] ?? 'User') ?>">
+                <?php if (Session::isAdmin()): ?>
+                    <a href="<?= e(url('/admin/index.php')) ?>" class="nav-icon-btn" aria-label="Admin Dashboard" title="Admin Dashboard" style="color:var(--color-gold);background:rgba(201,162,75,0.12);border:1px solid rgba(201,162,75,0.3);border-radius:8px;margin-right:2px;">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="3"></circle>
+                            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                        </svg>
+                    </a>
+                <?php endif; ?>
+                <a href="<?= e(url('/account.php')) ?>" class="nav-icon-btn" aria-label="My Account" title="Hi, <?= e($_SESSION['user_name'] ?? 'User') ?>">
                     <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
                     </svg>
@@ -210,7 +218,7 @@ $pageDesc = isset($pageDesc) ? e($pageDesc) : 'Adorable handcrafted kidswear for
             <?php endif; ?>
 
             <!-- Wishlist -->
-            <a href="<?= e(url('/account/wishlist.php')) ?>" class="nav-icon-btn" aria-label="Wishlist">
+            <a href="<?= e(url('/account.php?tab=wishlist')) ?>" class="nav-icon-btn" aria-label="Wishlist">
                 <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
                 </svg>
@@ -343,6 +351,9 @@ $pageDesc = isset($pageDesc) ? e($pageDesc) : 'Adorable handcrafted kidswear for
     <div class="mobile-nav-footer">
         <a href="<?= e(url('/cart.php')) ?>" class="mobile-nav-util-link">🛍️ Cart <?= $cartCount > 0 ? '(' . e((string)$cartCount) . ')' : '' ?></a>
         <?php if (Session::isLoggedIn()): ?>
+            <?php if (Session::isAdmin()): ?>
+                <a href="<?= e(url('/admin/index.php')) ?>" class="mobile-nav-util-link" style="color:var(--color-primary);font-weight:700;">⚙️ Admin Panel</a>
+            <?php endif; ?>
             <a href="<?= e(url('/account.php?tab=profile')) ?>" class="mobile-nav-util-link">👤 My Account</a>
             <a href="<?= e(url('/logout.php')) ?>" class="mobile-nav-util-link" style="color:var(--color-danger);">🚪 Sign Out</a>
         <?php else: ?>

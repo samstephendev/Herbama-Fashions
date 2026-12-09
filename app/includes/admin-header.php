@@ -14,13 +14,7 @@ if (!class_exists('Session')) {
 }
 
 // ── Admin Security Guard (MANDATORY on every admin page) ─────────────────────
-if (!Session::isAdmin()) {
-    http_response_code(403);
-    Session::flash('error', 'Administrator access required. Please sign in with an admin account.');
-    $loginDest = url('/login.php?next=' . urlencode($_SERVER['REQUEST_URI'] ?? '/admin/index.php'));
-    header('Location: ' . $loginDest);
-    exit;
-}
+Session::requireAdmin();
 
 $adminId    = (int) Session::userId();
 $adminName  = (string) ($_SESSION['user_name'] ?? 'Admin');

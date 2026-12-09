@@ -10,10 +10,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 2) . '/app/config/bootstrap.php';
 
 // Admin auth check
-if (!Session::isAdmin()) {
-    http_response_code(403);
-    die('Unauthorized access.');
-}
+Session::requireAdmin();
 
 $orderModel   = new OrderModel();
 $settingModel = new SettingModel();

@@ -203,12 +203,33 @@ $siteUrl    = (string)env_setting('SITE_URL', '', $fileConfig);
 if (empty($siteUrl)) {
     $scheme = isHttps() ? 'https' : 'http';
     $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
-    
-    // Auto-detect subfolder path
+
+    // Auto-detect public_html web root (strip /admin or /api sub-paths if invoked from a subfolder script)
     $scriptDir = '';
     if (!empty($_SERVER['SCRIPT_NAME'])) {
-        $dir = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME']));
+        $scriptName = str_replace('\\', '/', (string)$_SERVER['SCRIPT_NAME']);
+        $dir = str_replace('\\', '/', dirname($scriptName));
         $scriptDir = ($dir === '/' || $dir === '.') ? '' : rtrim($dir, '/');
+
+        $publicRootReal = realpath(BASE_ROOT . '/public_html');
+        $scriptFileReal = !empty($_SERVER['SCRIPT_FILENAME']) ? realpath((string)$_SERVER['SCRIPT_FILENAME']) : false;
+        if ($publicRootReal !== false && $scriptFileReal !== false) {
+            $pubNorm  = rtrim(str_replace('\\', '/', $publicRootReal), '/');
+            $fileNorm = str_replace('\\', '/', $scriptFileReal);
+            $isWin    = (DIRECTORY_SEPARATOR === '\\');
+            $inPublic = $isWin
+                ? (stripos($fileNorm, $pubNorm . '/') === 0)
+                : str_starts_with($fileNorm, $pubNorm . '/');
+            if ($inPublic) {
+                $relDir = str_replace('\\', '/', dirname(substr($fileNorm, strlen($pubNorm))));
+                $relDir = ($relDir === '/' || $relDir === '.') ? '' : rtrim($relDir, '/');
+                if ($relDir !== '' && str_ends_with($scriptDir, $relDir)) {
+                    $scriptDir = substr($scriptDir, 0, strlen($scriptDir) - strlen($relDir));
+                }
+            }
+        } elseif ($scriptDir !== '' && preg_match('#^(.*/)?(admin|api)$#', $scriptDir, $m)) {
+            $scriptDir = rtrim($m[1] ?? '', '/');
+        }
     }
     $siteUrl = rtrim($scheme . '://' . $host . $scriptDir, '/');
 } else {

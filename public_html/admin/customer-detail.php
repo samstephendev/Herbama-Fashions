@@ -10,6 +10,8 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/app/config/bootstrap.php';
 
+Session::requireAdmin();
+
 $userModel  = new UserModel();
 $orderModel = new OrderModel();
 $adminId    = (int) Session::userId();

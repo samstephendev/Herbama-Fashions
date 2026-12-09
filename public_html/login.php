@@ -7,13 +7,6 @@
 
 require_once dirname(__DIR__) . '/app/config/bootstrap.php';
 
-// ── Redirect already-logged-in users ────────────────────────────────────────
-if (Session::isLoggedIn()) {
-    $dest = (Session::role() === 'admin') ? url('/admin/index.php') : url('/account.php');
-    header('Location: ' . $dest);
-    exit;
-}
-
 // ── Instantiate models ───────────────────────────────────────────────────────
 $userModel = new UserModel();
 $cartModel = new CartModel();
@@ -29,10 +22,32 @@ function isValidNext(string $next): bool
 {
     return $next !== ''
         && str_starts_with($next, '/')
-        && !str_starts_with($next, '//');
+        && !str_starts_with($next, '//')
+        && !str_starts_with($next, '/\\')
+        && !preg_match('/[\r\n\0]/', $next);
 }
 
 $safeNext = isValidNext($nextRaw) ? $nextRaw : '';
+
+// ── Handle already-logged-in users ───────────────────────────────────────────
+if (Session::isLoggedIn()) {
+    if (Session::role() === 'admin') {
+        $dest = ($safeNext !== '') ? url($safeNext) : url('/admin/index.php');
+        header('Location: ' . $dest);
+        exit;
+    }
+
+    // Customer wanting to access admin area: let them switch to admin account
+    if ($safeNext !== '' && str_contains(strtolower($safeNext), 'admin')) {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            Session::flash('error', 'You are signed in as a customer (' . ($_SESSION['user_email'] ?? '') . '). Please sign in with an Administrator account to access the admin portal.');
+        }
+    } else {
+        $dest = ($safeNext !== '') ? url($safeNext) : url('/account.php');
+        header('Location: ' . $dest);
+        exit;
+    }
+}
 
 // ── Repopulate email on failed attempt ──────────────────────────────────────
 $emailValue = '';
