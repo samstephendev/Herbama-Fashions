@@ -78,6 +78,13 @@ class UserModel
      */
     public function login(string $email, string $password, string $ip): array
     {
+        // Per-IP throttle: stops one client from guessing passwords across many
+        // accounts (and from locking out every account) without touching other users.
+        if ($this->tooManyFailuresFromIp($ip)) {
+            $mins = (int) ceil(LOGIN_LOCKOUT_SECONDS / 60);
+            return ['ok' => false, 'error' => "Too many failed attempts from your network. Try again in {$mins} minute(s)."];
+        }
+
         // Log the attempt (for analysis and admin review)
         $this->logAttempt($email, $ip);
 
@@ -149,6 +156,26 @@ class UserModel
         $this->db->prepare(
             'UPDATE users SET login_attempts=:attempts, locked_until=:locked WHERE id=:id'
         )->execute([':attempts' => $attempts, ':locked' => $lockedUntil, ':id' => $userId]);
+    }
+
+    /** True when this IP has too many failed logins inside the lockout window. */
+    private function tooManyFailuresFromIp(string $ip): bool
+    {
+        if ($ip === '') {
+            return false;
+        }
+        try {
+            $stmt = $this->db->prepare(
+                'SELECT COUNT(*) FROM login_attempts
+                 WHERE ip = :ip AND success = 0
+                   AND created_at > DATE_SUB(NOW(), INTERVAL ' . (int) LOGIN_LOCKOUT_SECONDS . ' SECOND)'
+            );
+            $stmt->execute([':ip' => substr($ip, 0, 45)]);
+            return (int) $stmt->fetchColumn() >= LOGIN_MAX_ATTEMPTS_PER_IP;
+        } catch (PDOException $e) {
+            error_log('[UserModel] IP throttle check failed: ' . $e->getMessage());
+            return false;
+        }
     }
 
     /** Log a login attempt to the login_attempts table. */

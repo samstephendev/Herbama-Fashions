@@ -35,11 +35,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
 
     // 2. Collect & sanitise raw inputs
-    $fullName        = Sanitize::text($_POST['full_name']     ?? '');
-    $email           = Sanitize::email($_POST['email']        ?? '');
-    $phone           = Sanitize::text($_POST['phone']         ?? '');
-    $password        = $_POST['password']         ?? '';
-    $confirmPassword = $_POST['confirm_password'] ?? '';
+    $fullName        = Sanitize::string($_POST['full_name']     ?? '');
+    $email           = Sanitize::email($_POST['email']        ?? '') ?? '';
+    $phone           = Sanitize::string($_POST['phone']         ?? '');
+    $password        = (is_string($_POST['password'] ?? null) ? $_POST['password'] : '');
+    $confirmPassword = (is_string($_POST['confirm_password'] ?? null) ? $_POST['confirm_password'] : '');
 
     // Repopulate form values for redisplay on error
     $formValues['full_name'] = $fullName;

@@ -38,8 +38,12 @@ class Session
         // ── Idle timeout check ───────────────────────────────────────────────
         if (isset($_SESSION['_last_activity'])) {
             if (time() - $_SESSION['_last_activity'] > SESSION_LIFETIME) {
+                // Expired: wipe it, then start a brand-new session so this request's
+                // CSRF token, flash messages and cart writes are actually saved.
                 self::destroy();
-                return;
+                session_id(session_create_id());
+                session_start();
+                self::$started = true;
             }
         }
         $_SESSION['_last_activity'] = time();
@@ -62,6 +66,7 @@ class Session
     {
         // Regenerate session ID on privilege change (prevents session fixation)
         session_regenerate_id(true);
+        unset($_SESSION['_csrf_token']); // fresh CSRF token for the new privilege level
         $_SESSION['user_id']   = (int) $user['id'];
         $_SESSION['user_role'] = $user['role'];        // 'customer' | 'admin'
         $_SESSION['user_name'] = $user['full_name'];
@@ -108,6 +113,30 @@ class Session
             header('Location: ' . SITE_URL . '/');
             exit;
         }
+    }
+
+    /**
+     * Guard for every page under /admin. MUST run before any POST handling.
+     * Non-admins (guests and customers) get a plain 404 so the panel stays hidden;
+     * admins sign in through the normal /login.php, which routes them to the dashboard.
+     */
+    public static function requireAdminPanel(): void
+    {
+        if (!headers_sent()) {
+            header('X-Robots-Tag: noindex, nofollow', true);
+        }
+        if (self::isAdmin()) {
+            return;
+        }
+        if (!headers_sent()) {
+            http_response_code(404);
+            header('Content-Type: text/html; charset=utf-8');
+            header('Cache-Control: no-store');
+        }
+        echo '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>404 Not Found</title>'
+            . '<meta name="robots" content="noindex, nofollow"></head><body>'
+            . '<h1>Not Found</h1><p>The requested URL was not found on this server.</p></body></html>';
+        exit;
     }
 
     /** Get the current user's ID or null. */

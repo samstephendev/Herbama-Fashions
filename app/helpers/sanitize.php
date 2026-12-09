@@ -138,3 +138,27 @@ function postInt(string $key): ?int
 {
     return Sanitize::positiveInt($_POST[$key] ?? null);
 }
+
+/**
+ * Best-effort visitor IP for rate limiting and logs.
+ * On Render (behind Cloudflare and Render's proxy) REMOTE_ADDR is the proxy, shared by
+ * every visitor, so the forwarded client IP is used instead. A spoofed header only lets
+ * a client dodge the per-IP throttle; the per-account lockout still applies.
+ */
+function client_ip(): string
+{
+    foreach (['HTTP_CF_CONNECTING_IP', 'HTTP_TRUE_CLIENT_IP'] as $h) {
+        $v = trim((string)($_SERVER[$h] ?? ''));
+        if ($v !== '' && filter_var($v, FILTER_VALIDATE_IP)) {
+            return $v;
+        }
+    }
+    $xff = (string)($_SERVER['HTTP_X_FORWARDED_FOR'] ?? '');
+    if ($xff !== '') {
+        $first = trim(explode(',', $xff)[0]);
+        if (filter_var($first, FILTER_VALIDATE_IP)) {
+            return $first;
+        }
+    }
+    return (string)($_SERVER['REMOTE_ADDR'] ?? '');
+}

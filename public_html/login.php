@@ -46,8 +46,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
 
     // 2. Collect inputs
-    $email    = Sanitize::email($_POST['email']    ?? '');
-    $password = $_POST['password'] ?? '';
+    $email    = Sanitize::email($_POST['email']    ?? '') ?? '';
+    $password = (is_string($_POST['password'] ?? null) ? $_POST['password'] : '');
 
     $emailValue = $email; // repopulate
 
@@ -56,7 +56,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         Session::flash('error', 'Email and password are required.');
     } else {
         // 4. Delegate to model (handles hashing, rate-limiting, lock check)
-        $result = $userModel->login($email, $password, $_SERVER['REMOTE_ADDR'] ?? '');
+        $result = $userModel->login($email, $password, client_ip());
 
         if ($result['ok']) {
             $user = $result['user'];

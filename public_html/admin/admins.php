@@ -13,6 +13,9 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/app/config/bootstrap.php';
 
+// Admin-only: hidden (404) for everyone else. Must run before any POST handling.
+Session::requireAdminPanel();
+
 $pageTitle = 'Admin Team';
 $topbarTitle = 'Administrator Accounts';
 
@@ -35,7 +38,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             $res = $userModel->createAdmin($name, $email, $password, $currentAdminId);
             if ($res['ok']) {
-                Session::flash('success', "Admin user &quot;{$name}&quot; created successfully.");
+                Session::flash('success', 'Admin user "' . $name . '" created successfully.');
             } else {
                 Session::flash('error', $res['error'] ?? 'Could not create administrator.');
             }

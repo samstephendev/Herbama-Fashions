@@ -204,11 +204,27 @@ if (empty($siteUrl)) {
     $scheme = isHttps() ? 'https' : 'http';
     $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
     
-    // Auto-detect subfolder path
+    // Auto-detect the app's base path (subfolder installs) from the web root, not from the
+    // current script's folder — otherwise pages in /admin or /api would get '/admin' or
+    // '/api' baked into every generated link (e.g. /admin/admin/orders.php).
     $scriptDir = '';
     if (!empty($_SERVER['SCRIPT_NAME'])) {
         $dir = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME']));
         $scriptDir = ($dir === '/' || $dir === '.') ? '' : rtrim($dir, '/');
+
+        // Folder of the running script relative to public_html (e.g. '/admin', '/api', or '').
+        $publicRoot = realpath(BASE_ROOT . '/public_html');
+        $scriptFile = !empty($_SERVER['SCRIPT_FILENAME']) ? realpath((string)$_SERVER['SCRIPT_FILENAME']) : false;
+        if ($publicRoot !== false && $scriptFile !== false) {
+            $publicRoot = str_replace('\\', '/', $publicRoot);
+            $scriptRel  = str_replace('\\', '/', dirname($scriptFile));
+            if (str_starts_with($scriptRel . '/', $publicRoot . '/')) {
+                $relDir = substr($scriptRel, strlen($publicRoot)); // '' or '/admin'
+                if ($relDir !== '' && str_ends_with($scriptDir, $relDir)) {
+                    $scriptDir = substr($scriptDir, 0, -strlen($relDir));
+                }
+            }
+        }
     }
     $siteUrl = rtrim($scheme . '://' . $host . $scriptDir, '/');
 } else {
@@ -263,6 +279,7 @@ if (!defined('SESSION_NAME'))     define('SESSION_NAME',     'hf_sess');
 if (!defined('CSRF_TOKEN_LENGTH'))     define('CSRF_TOKEN_LENGTH',     32);
 if (!defined('LOGIN_MAX_ATTEMPTS'))    define('LOGIN_MAX_ATTEMPTS',    5);
 if (!defined('LOGIN_LOCKOUT_SECONDS')) define('LOGIN_LOCKOUT_SECONDS', 900);
+if (!defined('LOGIN_MAX_ATTEMPTS_PER_IP')) define('LOGIN_MAX_ATTEMPTS_PER_IP', 30);
 if (!defined('HEALTH_CHECK_TOKEN'))    define('HEALTH_CHECK_TOKEN',    (string)env_setting('HEALTH_CHECK_TOKEN', 'hf_health_secret', $fileConfig));
 if (!defined('SETUP_TOKEN'))           define('SETUP_TOKEN',           (string)env_setting('SETUP_TOKEN', 'hf_setup_secret', $fileConfig));
 

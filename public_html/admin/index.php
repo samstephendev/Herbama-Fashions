@@ -14,6 +14,9 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/app/config/bootstrap.php';
 
+// Admin-only: hidden (404) for everyone else. Must run before any POST handling.
+Session::requireAdminPanel();
+
 $pageTitle = 'Dashboard';
 $topbarTitle = 'Store Overview';
 

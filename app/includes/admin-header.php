@@ -14,13 +14,7 @@ if (!class_exists('Session')) {
 }
 
 // ── Admin Security Guard (MANDATORY on every admin page) ─────────────────────
-if (!Session::isAdmin()) {
-    http_response_code(403);
-    Session::flash('error', 'Administrator access required. Please sign in with an admin account.');
-    $loginDest = url('/login.php?next=' . urlencode($_SERVER['REQUEST_URI'] ?? '/admin/index.php'));
-    header('Location: ' . $loginDest);
-    exit;
-}
+Session::requireAdminPanel(); // 404 for non-admins (pages also call this before POST handling)
 
 $adminId    = (int) Session::userId();
 $adminName  = (string) ($_SESSION['user_name'] ?? 'Admin');
@@ -44,7 +38,7 @@ $pageTitle = isset($pageTitle) ? e($pageTitle) . ' — Heramba Admin' : 'Heramba
     <link rel="icon" type="image/png" sizes="48x48"  href="<?= e(asset('/assets/images/icons/favicon-48.png')) ?>">
     <link rel="apple-touch-icon" sizes="180x180"      href="<?= e(asset('/assets/images/icons/apple-touch-icon.png')) ?>">
     <link rel="icon" type="image/png" sizes="512x512" href="<?= e(asset('/assets/images/icons/favicon-512.png')) ?>">
-    <link rel="manifest" href="<?= e(asset('/manifest.json')) ?>">
+    <link rel="manifest" href="<?= e(url('/manifest.json')) ?>">
     
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">

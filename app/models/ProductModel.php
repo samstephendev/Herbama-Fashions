@@ -54,7 +54,7 @@ class ProductModel
 
         // Age / Size filters (checks variant attributes)
         if (!empty($filters['age'])) {
-            $ages = is_array($filters['age']) ? $filters['age'] : [$filters['age']];
+            $ages = is_array($filters['age']) ? array_values($filters['age']) : [$filters['age']]; // never use client-supplied keys in SQL
             $agePlaceholders = [];
             foreach ($ages as $idx => $ageVal) {
                 $key = ':age_' . $idx;
@@ -67,7 +67,7 @@ class ProductModel
         }
 
         if (!empty($filters['size'])) {
-            $sizes = is_array($filters['size']) ? $filters['size'] : [$filters['size']];
+            $sizes = is_array($filters['size']) ? array_values($filters['size']) : [$filters['size']]; // never use client-supplied keys in SQL
             $sizePlaceholders = [];
             foreach ($sizes as $idx => $sVal) {
                 $key = ':size_' . $idx;

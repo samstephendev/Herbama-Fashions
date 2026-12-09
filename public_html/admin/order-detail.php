@@ -15,6 +15,9 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/app/config/bootstrap.php';
 
+// Admin-only: hidden (404) for everyone else. Must run before any POST handling.
+Session::requireAdminPanel();
+
 $orderModel = new OrderModel();
 $adminId    = (int) Session::userId();
 
@@ -59,8 +62,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $note      = trim($_POST['note'] ?? '');
 
         if ($newStatus !== '') {
-            $orderModel->updateStatus($orderId, $newStatus, $adminId, $note ?: null);
-            Session::flash('success', "Status changed to &quot;{$newStatus}&quot;.");
+            $res = $orderModel->updateStatus($orderId, $newStatus, $adminId, $note ?: null);
+            if ($res['ok']) {
+                Session::flash('success', 'Status changed to "' . $newStatus . '".');
+            } else {
+                Session::flash('error', $res['error'] ?? 'Could not update the order status.');
+            }
         }
         header('Location: ' . url('/admin/order-detail.php?id=' . $orderId));
         exit;
@@ -270,7 +277,7 @@ require_once APP_ROOT . '/includes/admin-header.php';
     <!-- Right Column: Actions, WhatsApp & Customer -->
     <div>
         <!-- Mark as Paid Action Card (if not yet paid) -->
-        <?php if ($order['payment_status'] !== 'paid'): ?>
+        <?php if ($order['payment_status'] !== 'paid' && $order['status'] !== 'cancelled'): ?>
         <div class="card" style="border:2px solid #27ae60;background:#fcfdfc;">
             <h3 style="font-size:1.05rem;color:#27ae60;margin:0 0 0.5rem;display:flex;align-items:center;gap:0.4rem;">
                 <span>💳</span> Mark Order as Paid
@@ -331,7 +338,9 @@ require_once APP_ROOT . '/includes/admin-header.php';
                     <select name="status" class="form-control">
                         <option value="confirmed"       <?= $order['status'] === 'confirmed' ? 'selected' : '' ?>>Confirmed</option>
                         <option value="payment_pending" <?= $order['status'] === 'payment_pending' ? 'selected' : '' ?>>Payment Pending</option>
-                        <option value="paid"            <?= $order['status'] === 'paid' ? 'selected' : '' ?>>Paid</option>
+                        <?php if ($order['status'] === 'paid'): ?>
+                        <option value="paid" selected>Paid</option>
+                        <?php endif; ?>
                         <option value="packed"          <?= $order['status'] === 'packed' ? 'selected' : '' ?>>Packed</option>
                         <option value="dispatched"      <?= $order['status'] === 'dispatched' ? 'selected' : '' ?>>Dispatched</option>
                         <option value="delivered"       <?= $order['status'] === 'delivered' ? 'selected' : '' ?>>Delivered</option>
