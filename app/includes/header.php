@@ -73,9 +73,9 @@ $pageDesc = isset($pageDesc) ? e($pageDesc) : 'Adorable handcrafted kidswear for
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
     <!-- CSS Design Tokens & Stylesheet -->
-    <link rel="stylesheet" href="<?= e(asset('/assets/css/tokens.css')) ?>">
-    <link rel="stylesheet" href="<?= e(asset('/assets/css/main.css')) ?>">
-    <link rel="stylesheet" href="<?= e(asset('/assets/css/responsive.css')) ?>">
+    <link rel="stylesheet" href="<?= e(asset_v('/assets/css/tokens.css')) ?>">
+    <link rel="stylesheet" href="<?= e(asset_v('/assets/css/main.css')) ?>">
+    <link rel="stylesheet" href="<?= e(asset_v('/assets/css/responsive.css')) ?>">
 
     <!-- Global JS Environment Context (supports subfolder XAMPP) -->
     <script>
