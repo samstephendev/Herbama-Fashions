@@ -151,39 +151,32 @@ class OrderModel
             $appliedOfferId = null;
             $appliedCouponCode = null;
 
-            // Optional coupon processing
-            if (!empty($options['coupon_code'])) {
-                $couponCode = strtoupper(trim((string)$options['coupon_code']));
-                $offerStmt = $this->db->prepare(
-                    'SELECT * FROM offers
-                     WHERE code = :code AND is_active = 1
-                       AND (starts_at IS NULL OR starts_at <= NOW())
-                       AND (ends_at IS NULL OR ends_at >= NOW())
-                       AND (usage_limit IS NULL OR usage_count < usage_limit)
-                     LIMIT 1
-                     FOR UPDATE'
-                );
-                $offerStmt->execute([':code' => $couponCode]);
-                $offer = $offerStmt->fetch();
+            // Best discount: the customer's coupon (if valid) or an automatic offer,
+            // applied only to the items the offer covers. Offer rows are locked so
+            // usage limits hold under concurrent checkouts.
+            $couponCode = strtoupper(trim((string)($options['coupon_code'] ?? '')));
+            $offerModel = new OfferModel();
+            $deal = $offerModel->bestDiscount(
+                array_map(static fn($pi) => ['product_id' => $pi['product_id'], 'line_total' => $pi['line_total']], $preparedItems),
+                $subtotal,
+                $shippingCharge,
+                $couponCode !== '' ? $couponCode : null,
+                true
+            );
 
-                if ($offer && $subtotal >= (float)$offer['min_order_value']) {
-                    if ($offer['type'] === 'percent') {
-                        $discountAmount = round(($subtotal * (float)$offer['value']) / 100, 2);
-                        if ($offer['max_discount'] !== null && $discountAmount > (float)$offer['max_discount']) {
-                            $discountAmount = (float)$offer['max_discount'];
-                        }
-                    } elseif ($offer['type'] === 'fixed_amount') {
-                        $discountAmount = min($subtotal, (float)$offer['value']);
-                    } elseif ($offer['type'] === 'free_shipping') {
-                        $discountAmount = $shippingCharge;
-                    }
-                    $appliedOfferId = (int)$offer['id'];
-                    $appliedCouponCode = $couponCode;
+            if ($couponCode !== '' && !$deal['code_applied'] && $deal['code_error'] !== null
+                && !str_starts_with($deal['code_error'], 'A better automatic offer')) {
+                $this->db->rollBack();
+                return ['ok' => false, 'error' => $deal['code_error'] . ' Remove the coupon to continue.'];
+            }
 
-                    // Increment coupon usage
-                    $this->db->prepare('UPDATE offers SET usage_count = usage_count + 1 WHERE id = :id')
-                        ->execute([':id' => $appliedOfferId]);
-                }
+            if ($deal['offer'] !== null && $deal['discount'] > 0) {
+                $discountAmount    = (float)$deal['discount'];
+                $appliedOfferId    = (int)$deal['offer']['id'];
+                $appliedCouponCode = $deal['offer']['code'] !== null ? (string)$deal['offer']['code'] : null;
+
+                $this->db->prepare('UPDATE offers SET usage_count = usage_count + 1 WHERE id = :id')
+                    ->execute([':id' => $appliedOfferId]);
             }
 
             $total = max(0.00, round($subtotal + $shippingCharge - $discountAmount, 2));
@@ -277,6 +270,8 @@ class OrderModel
                 'public_order_id'     => $publicOrderId,
                 'ship_name'           => $shippingAddr['recipient_name'],
                 'ship_phone'          => $shippingAddr['phone'],
+                'ship_line1'          => $shippingAddr['line1'],
+                'ship_line2'          => $shippingAddr['line2'] ?? '',
                 'ship_city'           => $shippingAddr['city'],
                 'ship_state'          => $shippingAddr['state'],
                 'ship_pincode'        => $shippingAddr['pincode'],
@@ -284,7 +279,9 @@ class OrderModel
                 'subtotal'            => $subtotal,
                 'shipping_charge'     => $shippingCharge,
                 'discount_amount'     => $discountAmount,
+                'coupon_code'         => $appliedCouponCode,
                 'total'               => $total,
+                'notes'               => $custNotes,
                 'is_customized'       => $isCustomized,
                 'customization_notes' => $customNotes,
             ];

@@ -63,7 +63,8 @@ if (!function_exists('whatsapp_order_placed_message')) {
             $msg .= "*Shipping:* FREE\n";
         }
         if ($discount > 0) {
-            $msg .= "*Discount:* -{$sym}" . number_format($discount, 2) . "\n";
+            $couponTag = !empty($order['coupon_code']) ? ' (' . $order['coupon_code'] . ')' : '';
+            $msg .= "*Discount{$couponTag}:* -{$sym}" . number_format($discount, 2) . "\n";
         }
         $msg .= "*TOTAL PAYABLE:* {$sym}{$total}\n";
         $msg .= "------------------------------------\n";

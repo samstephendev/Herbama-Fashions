@@ -99,6 +99,7 @@ CREATE TABLE login_attempts (
 
 CREATE TABLE categories (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
+    parent_id INTEGER,
     name TEXT NOT NULL,
     slug TEXT UNIQUE NOT NULL,
     is_active INTEGER NOT NULL DEFAULT 1
@@ -143,7 +144,10 @@ CREATE TABLE product_variants (
 
 CREATE TABLE offers (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    code TEXT UNIQUE NOT NULL,
+    title TEXT NOT NULL DEFAULT '',
+    code TEXT UNIQUE,
+    applies_to TEXT NOT NULL DEFAULT 'all',
+    applies_to_id INTEGER,
     type TEXT NOT NULL DEFAULT 'percent',
     value REAL NOT NULL,
     min_order_value REAL NOT NULL DEFAULT 0.00,
@@ -930,8 +934,101 @@ report(
     $numericColsSafe
 );
 
+// ── 16. Review fixes: coupons, order status rules, CSRF, admin guard ────────
+echo "\n--- 16. Testing Coupons, Status Rules, CSRF & Admin Guard ---\n";
+
+$testPdo->exec("
+UPDATE product_variants SET stock_qty = 10 WHERE id = 1;
+INSERT INTO categories (id, parent_id, name, slug) VALUES (2, NULL, 'Boys Wear', 'boys-wear');
+INSERT INTO products (id, category_id, name, slug, base_price, compare_price, is_active)
+VALUES (2, 2, 'Boys Kurta', 'boys-kurta', 1000.00, NULL, 1);
+INSERT INTO product_variants (id, product_id, age_label, color, sku, stock_qty, is_active)
+VALUES (2, 2, '3-4Y', 'Blue', 'HF-B-002', 10, 1);
+INSERT INTO offers (title, code, type, value, min_order_value, applies_to, applies_to_id, usage_limit, is_active)
+VALUES ('Boys 20', 'BOYS20', 'percent', 20, 0, 'category', 2, 1, 1);
+");
+$offerModel = makeModel('OfferModel');
+$cartLines = [['product_id' => 1, 'line_total' => 1499.00], ['product_id' => 2, 'line_total' => 1000.00]];
+
+$deal = $offerModel->bestDiscount($cartLines, 2499.00, 0.0, 'boys20');
+report("Category coupon discounts only matching items (20% of ₹1000 = ₹200)",
+    $deal['code_applied'] && abs($deal['discount'] - 200.0) < 0.01, 'got ' . $deal['discount']);
+
+$deal = $offerModel->bestDiscount([['product_id' => 1, 'line_total' => 1499.00]], 1499.00, 0.0, 'BOYS20');
+report("Category coupon is refused when no cart item matches", !$deal['code_applied'] && $deal['code_error'] !== null);
+
+$deal = $offerModel->bestDiscount($cartLines, 2499.00, 0.0, 'NOPE123');
+report("Unknown coupon returns an error, no discount", !$deal['code_applied'] && $deal['discount'] == 0.0);
+
+$twoItems = [
+    ['product_id' => 1, 'variant_id' => 1, 'quantity' => 1],
+    ['product_id' => 2, 'variant_id' => 2, 'quantity' => 1],
+];
+$couponOrder = $orderModel->createOrder(300, $addressData, $twoItems, ['coupon_code' => 'BOYS20']);
+$couponRow = $couponOrder['ok'] ? $testPdo->query("SELECT * FROM orders WHERE id = " . (int)$couponOrder['order_id'])->fetch() : null;
+report("Order with coupon stores discount, code and offer",
+    $couponRow && abs((float)$couponRow['discount_amount'] - 200.0) < 0.01 && $couponRow['coupon_code'] === 'BOYS20',
+    $couponOrder['error'] ?? '');
+report("Coupon usage counted", (int)$testPdo->query("SELECT usage_count FROM offers WHERE code='BOYS20'")->fetchColumn() === 1);
+report("WhatsApp message names the coupon", str_contains($couponOrder['whatsapp_message'] ?? '', '(BOYS20)'));
+
+$limitOrder = $orderModel->createOrder(301, $addressData, $twoItems, ['coupon_code' => 'BOYS20']);
+report("Coupon over its usage limit blocks the order with a message", $limitOrder['ok'] === false
+    && str_contains((string)($limitOrder['error'] ?? ''), 'not valid'));
+
+$testPdo->exec("INSERT INTO offers (title, code, type, value, min_order_value, applies_to, is_active) VALUES ('Site 5', NULL, 'percent', 5, 0, 'all', 1)");
+$autoOrder = $orderModel->createOrder(302, $addressData, [['product_id' => 2, 'variant_id' => 2, 'quantity' => 1]]);
+$autoRow = $autoOrder['ok'] ? $testPdo->query("SELECT * FROM orders WHERE id = " . (int)$autoOrder['order_id'])->fetch() : null;
+report("Automatic offer (no code) applies at checkout (5% of ₹1000 = ₹50)",
+    $autoRow && abs((float)$autoRow['discount_amount'] - 50.0) < 0.01, $autoOrder['error'] ?? '');
+
+// Status rules
+$oid = (int)$couponOrder['order_id'];
+$res = $orderModel->updateStatus($oid, 'paid', 1);
+report("Setting 'paid' via status dropdown is refused", $res['ok'] === false);
+$res = $orderModel->updateStatus($oid, 'bogus', 1);
+report("Invalid status returns an error (no exception)", $res['ok'] === false);
+
+$stockBefore = (int)$testPdo->query("SELECT stock_qty FROM product_variants WHERE id = 2")->fetchColumn();
+$orderModel->markPaid($oid, 1, 'UTR-1');
+$stockPaid = (int)$testPdo->query("SELECT stock_qty FROM product_variants WHERE id = 2")->fetchColumn();
+$res = $orderModel->updateStatus($oid, 'cancelled', 1);
+$stockCancelled = (int)$testPdo->query("SELECT stock_qty FROM product_variants WHERE id = 2")->fetchColumn();
+report("Cancelling a paid order puts its stock back", $res['ok'] && $stockPaid === $stockBefore - 1 && $stockCancelled === $stockBefore);
+report("Cancelling frees the coupon use", (int)$testPdo->query("SELECT usage_count FROM offers WHERE code='BOYS20'")->fetchColumn() === 0);
+
+$autoOid = (int)$autoOrder['order_id'];
+$orderModel->updateStatus($autoOid, 'cancelled', 1);
+$res = $orderModel->markPaid($autoOid, 1);
+report("Mark as Paid is refused on a cancelled order", $res['ok'] === false);
+
+// CSRF token survives verification (repeat AJAX actions keep working)
+$_SESSION['_csrf_token'] = 'tok-123';
+$_POST['_csrf'] = 'tok-123';
+CSRF::verify();
+report("CSRF token is not rotated on every request", ($_SESSION['_csrf_token'] ?? '') === 'tok-123');
+unset($_POST['_csrf']);
+
+// Static checks
+$pagesSrc = file_get_contents(BASE_ROOT . '/public_html/register.php') . file_get_contents(BASE_ROOT . '/public_html/reset-password.php');
+report("register/reset pages no longer call missing Sanitize::text()", !str_contains($pagesSrc, 'Sanitize::text('));
+
+$guardOk = true;
+foreach (glob(BASE_ROOT . '/public_html/admin/*.php') as $adminFile) {
+    $src = file_get_contents($adminFile);
+    $g = strpos($src, 'Session::requireAdminPanel();');
+    $p = strpos($src, "\$_SERVER['REQUEST_METHOD']");
+    if ($g === false || ($p !== false && $p < $g)) {
+        $guardOk = false;
+        echo "   missing/late guard: " . basename($adminFile) . "\n";
+    }
+}
+report("Every admin page checks admin access before handling POST", $guardOk);
+
 echo "\n========================================================\n";
 $total = count($results);
 $pass = count(array_filter($results, fn($r) => $r['passed']));
-echo "  SUMMARY: {$pass} / {$total} TESTS PASSED (100% SUCCESS)\n";
+$failed = $total - $pass;
+echo "  SUMMARY: {$pass} / {$total} TESTS PASSED" . ($failed === 0 ? " (100% SUCCESS)" : " ({$failed} FAILED)") . "\n";
 echo "========================================================\n";
+exit($failed === 0 ? 0 : 1);

@@ -27,33 +27,42 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
     $action = trim($_POST['action'] ?? '');
 
-    if ($action === 'create_offer') {
-        $title     = trim($_POST['title'] ?? '');
-        $code      = trim($_POST['code'] ?? '');
-        $type      = trim($_POST['type'] ?? 'percent');
-        $value     = (float)($_POST['value'] ?? 0);
-        $minVal    = (float)($_POST['min_order_value'] ?? 0);
-        $maxDisc   = !empty($_POST['max_discount']) ? (float)$_POST['max_discount'] : null;
-        $startsAt  = !empty($_POST['starts_at']) ? $_POST['starts_at'] : null;
-        $endsAt    = !empty($_POST['ends_at']) ? $_POST['ends_at'] : null;
-        $isActive  = !empty($_POST['is_active']) ? 1 : 0;
+    if ($action === 'create_offer' || $action === 'update_offer') {
+        $offerId = (int)($_POST['offer_id'] ?? 0);
+        $isEdit  = ($action === 'update_offer' && $offerId > 0);
 
-        if ($title === '' || $value <= 0) {
-            Session::flash('error', 'Offer title and a valid positive value are required.');
+        [$data, $errors] = $offerModel->validateForm($_POST, $isEdit ? $offerId : null);
+
+        if (!empty($errors)) {
+            Session::flash('error', implode(' ', $errors));
+            $_SESSION['_offer_form'] = $_POST; // keep what the admin typed
+            header('Location: ' . url('/admin/offers.php' . ($isEdit ? '?edit=' . $offerId : '')));
+            exit;
+        }
+
+        try {
+            if ($isEdit) {
+                $offerModel->updateOffer($offerId, $data, $adminId);
+                Session::flash('success', 'Offer updated.');
+            } else {
+                $offerModel->createOffer($data, $adminId);
+                Session::flash('success', 'Offer created successfully.');
+            }
+        } catch (PDOException $e) {
+            error_log('[admin/offers] save failed: ' . $e->getMessage());
+            Session::flash('error', 'Could not save the offer. Please try again.');
+        }
+        header('Location: ' . url('/admin/offers.php'));
+        exit;
+    }
+
+    if ($action === 'toggle_offer') {
+        $offerId = (int)($_POST['offer_id'] ?? 0);
+        $state   = $offerId > 0 ? $offerModel->toggleActive($offerId, $adminId) : null;
+        if ($state === null) {
+            Session::flash('error', 'Offer not found.');
         } else {
-            $offerModel->createOffer([
-                'title'           => $title,
-                'code'            => $code ?: null,
-                'type'            => $type,
-                'value'           => $value,
-                'min_order_value' => $minVal,
-                'max_discount'    => $maxDisc,
-                'applies_to'      => 'all',
-                'starts_at'       => $startsAt,
-                'ends_at'         => $endsAt,
-                'is_active'       => $isActive,
-            ], $adminId);
-            Session::flash('success', 'Offer created successfully.');
+            Session::flash('success', $state ? 'Offer resumed.' : 'Offer paused.');
         }
         header('Location: ' . url('/admin/offers.php'));
         exit;
@@ -70,6 +79,42 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+// ── Edit mode: prefill the form ───────────────────────────────────────────────
+$editOffer = null;
+$editId    = (int)($_GET['edit'] ?? 0);
+if ($editId > 0) {
+    $editOffer = $offerModel->findById($editId);
+    if (!$editOffer) {
+        Session::flash('error', 'Offer not found.');
+        header('Location: ' . url('/admin/offers.php'));
+        exit;
+    }
+}
+
+// Values shown in the form: last failed submission > offer being edited > defaults
+$old = $_SESSION['_offer_form'] ?? null;
+unset($_SESSION['_offer_form']);
+$formVal = static function (string $key, string $default = '') use ($old, $editOffer): string {
+    if (is_array($old) && array_key_exists($key, $old)) {
+        return is_string($old[$key]) ? $old[$key] : $default;
+    }
+    if ($editOffer !== null) {
+        return match ($key) {
+            'starts_at', 'ends_at' => !empty($editOffer[$key]) ? substr((string)$editOffer[$key], 0, 10) : '',
+            'target'      => ($editOffer['applies_to'] ?? 'all') === 'all' || empty($editOffer['applies_to_id'])
+                                 ? 'all' : $editOffer['applies_to'] . ':' . (int)$editOffer['applies_to_id'],
+            'value', 'min_order_value', 'max_discount' => $editOffer[$key] === null ? ''
+                                 : (str_contains((string)$editOffer[$key], '.') ? rtrim(rtrim((string)$editOffer[$key], '0'), '.') : (string)$editOffer[$key]),
+            'usage_limit' => $editOffer['usage_limit'] !== null ? (string)(int)$editOffer['usage_limit'] : '',
+            default       => (string)($editOffer[$key] ?? $default),
+        };
+    }
+    return $default;
+};
+$formActive = is_array($old) ? !empty($old['is_active']) : ($editOffer === null || (int)$editOffer['is_active'] === 1);
+$targets    = $offerModel->targetOptions();
+$selTarget  = $formVal('target', 'all');
+
 $offers = $offerModel->adminList();
 
 require_once APP_ROOT . '/includes/admin-header.php';
@@ -80,70 +125,109 @@ require_once APP_ROOT . '/includes/admin-header.php';
     <!-- Left: Create Offer Form -->
     <div>
         <div class="card">
-            <h2 class="card-title" style="margin-bottom:1rem;">Create New Offer</h2>
+            <h2 class="card-title" style="margin-bottom:1rem;"><?= $editOffer ? 'Edit Offer' : 'Create New Offer' ?></h2>
             <form method="POST" action="<?= e(url('/admin/offers.php')) ?>">
                 <?= csrf_field() ?>
-                <input type="hidden" name="action" value="create_offer">
+                <input type="hidden" name="action" value="<?= $editOffer ? 'update_offer' : 'create_offer' ?>">
+                <?php if ($editOffer): ?>
+                    <input type="hidden" name="offer_id" value="<?= (int)$editOffer['id'] ?>">
+                <?php endif; ?>
 
                 <div class="form-group">
                     <label class="form-label">Offer Title *</label>
-                    <input type="text" name="title" class="form-control" required placeholder="e.g. Festive Launch 15% Off">
+                    <input type="text" name="title" class="form-control" required placeholder="e.g. Festive Launch 15% Off" value="<?= e($formVal('title')) ?>">
                 </div>
 
                 <div class="form-group">
                     <label class="form-label">Coupon Code (optional)</label>
-                    <input type="text" name="code" class="form-control" placeholder="e.g. HERAMBA15" style="text-transform:uppercase;">
-                    <div style="font-size:0.75rem;color:#777;margin-top:0.25rem;">Leave empty for auto-applied storewide offer.</div>
+                    <input type="text" name="code" class="form-control" placeholder="e.g. HERAMBA15" style="text-transform:uppercase;" value="<?= e($formVal('code')) ?>">
+                    <div style="font-size:0.75rem;color:#777;margin-top:0.25rem;">Leave empty for an offer that applies automatically at checkout.</div>
                 </div>
 
                 <div class="form-row">
                     <div class="form-group">
                         <label class="form-label">Discount Type *</label>
+                        <?php $selType = $formVal('type', 'percent'); ?>
                         <select name="type" class="form-control">
-                            <option value="percent">Percentage (%)</option>
-                            <option value="fixed_amount">Fixed Amount (₹)</option>
-                            <option value="free_shipping">Free Shipping</option>
+                            <option value="percent" <?= $selType === 'percent' ? 'selected' : '' ?>>Percentage (%)</option>
+                            <option value="fixed_amount" <?= $selType === 'fixed_amount' ? 'selected' : '' ?>>Fixed Amount (₹)</option>
+                            <option value="free_shipping" <?= $selType === 'free_shipping' ? 'selected' : '' ?>>Free Shipping</option>
                         </select>
                     </div>
 
                     <div class="form-group">
-                        <label class="form-label">Discount Value *</label>
-                        <input type="number" step="0.01" name="value" class="form-control" required placeholder="e.g. 15 or 500">
+                        <label class="form-label">Discount Value</label>
+                        <input type="number" step="0.01" min="0" name="value" class="form-control" placeholder="e.g. 15 or 500" value="<?= e($formVal('value')) ?>">
+                        <div style="font-size:0.75rem;color:#777;margin-top:0.25rem;">Not needed for Free Shipping.</div>
                     </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Applies To</label>
+                    <select name="target" class="form-control">
+                        <option value="all" <?= $selTarget === 'all' ? 'selected' : '' ?>>Whole order (all products)</option>
+                        <?php if (!empty($targets['categories'])): ?>
+                        <optgroup label="Category">
+                            <?php foreach ($targets['categories'] as $cat): $v = 'category:' . (int)$cat['id']; ?>
+                                <option value="<?= e($v) ?>" <?= $selTarget === $v ? 'selected' : '' ?>>
+                                    <?= e(!empty($cat['parent_name']) ? $cat['parent_name'] . ' › ' . $cat['name'] : $cat['name']) ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </optgroup>
+                        <?php endif; ?>
+                        <?php if (!empty($targets['products'])): ?>
+                        <optgroup label="Product">
+                            <?php foreach ($targets['products'] as $prod): $v = 'product:' . (int)$prod['id']; ?>
+                                <option value="<?= e($v) ?>" <?= $selTarget === $v ? 'selected' : '' ?>><?= e($prod['name']) ?></option>
+                            <?php endforeach; ?>
+                        </optgroup>
+                        <?php endif; ?>
+                    </select>
+                    <div style="font-size:0.75rem;color:#777;margin-top:0.25rem;">Only matching items in the cart are discounted.</div>
                 </div>
 
                 <div class="form-row">
                     <div class="form-group">
                         <label class="form-label">Min. Order Value (₹)</label>
-                        <input type="number" step="0.01" name="min_order_value" class="form-control" value="0">
+                        <input type="number" step="0.01" min="0" name="min_order_value" class="form-control" value="<?= e($formVal('min_order_value', '0')) ?>">
                     </div>
 
                     <div class="form-group">
                         <label class="form-label">Max. Cap (₹ optional)</label>
-                        <input type="number" step="0.01" name="max_discount" class="form-control" placeholder="No limit">
+                        <input type="number" step="0.01" min="0" name="max_discount" class="form-control" placeholder="No limit" value="<?= e($formVal('max_discount')) ?>">
+                        <div style="font-size:0.75rem;color:#777;margin-top:0.25rem;">Percentage offers only.</div>
                     </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Usage Limit (optional)</label>
+                    <input type="number" step="1" min="1" name="usage_limit" class="form-control" placeholder="Unlimited" value="<?= e($formVal('usage_limit')) ?>">
+                    <div style="font-size:0.75rem;color:#777;margin-top:0.25rem;">Total number of orders that can use this offer, e.g. 50.</div>
                 </div>
 
                 <div class="form-row">
                     <div class="form-group">
                         <label class="form-label">Starts On</label>
-                        <input type="date" name="starts_at" class="form-control">
+                        <input type="date" name="starts_at" class="form-control" value="<?= e($formVal('starts_at')) ?>">
                     </div>
 
                     <div class="form-group">
                         <label class="form-label">Expires On</label>
-                        <input type="date" name="ends_at" class="form-control">
+                        <input type="date" name="ends_at" class="form-control" value="<?= e($formVal('ends_at')) ?>">
                     </div>
                 </div>
 
                 <div class="form-group" style="display:flex;align-items:center;gap:0.6rem;margin-top:0.5rem;">
-                    <input type="checkbox" id="is_active_offer" name="is_active" value="1" checked style="width:auto;">
-                    <label for="is_active_offer" style="margin:0;font-weight:600;font-size:0.88rem;">Active immediately</label>
+                    <input type="checkbox" id="is_active_offer" name="is_active" value="1" <?= $formActive ? 'checked' : '' ?> style="width:auto;">
+                    <label for="is_active_offer" style="margin:0;font-weight:600;font-size:0.88rem;">Active</label>
                 </div>
 
                 <button type="submit" class="btn btn-maroon" style="width:100%;justify-content:center;margin-top:0.5rem;">
-                    Save Discount Offer
+                    <?= $editOffer ? 'Save Changes' : 'Save Discount Offer' ?>
                 </button>
+                <?php if ($editOffer): ?>
+                    <a href="<?= e(url('/admin/offers.php')) ?>" class="btn btn-outline btn-sm" style="width:100%;justify-content:center;margin-top:0.5rem;">Cancel Editing</a>
+                <?php endif; ?>
             </form>
         </div>
     </div>
@@ -161,7 +245,9 @@ require_once APP_ROOT . '/includes/admin-header.php';
                         <tr>
                             <th>Title & Code</th>
                             <th>Benefit</th>
+                            <th>Applies To</th>
                             <th>Min Order</th>
+                            <th>Used</th>
                             <th>Validity</th>
                             <th>Status</th>
                             <th style="text-align:right;">Action</th>
@@ -170,7 +256,7 @@ require_once APP_ROOT . '/includes/admin-header.php';
                     <tbody>
                     <?php if (empty($offers)): ?>
                         <tr>
-                            <td colspan="6" style="text-align:center;color:#888;padding:2rem;">
+                            <td colspan="8" style="text-align:center;color:#888;padding:2rem;">
                                 No discount offers configured.
                             </td>
                         </tr>
@@ -196,7 +282,11 @@ require_once APP_ROOT . '/includes/admin-header.php';
                                     <?php endif; ?>
                                 </strong>
                             </td>
+                            <td style="font-size:0.8rem;"><?= e($offerModel->targetLabel($off)) ?></td>
                             <td>₹<?= number_format((float)$off['min_order_value'], 2) ?></td>
+                            <td style="font-size:0.8rem;white-space:nowrap;">
+                                <?= (int)$off['usage_count'] ?><?= $off['usage_limit'] !== null ? ' / ' . (int)$off['usage_limit'] : '' ?>
+                            </td>
                             <td style="font-size:0.78rem;color:#666;">
                                 <?= !empty($off['starts_at']) ? date('d M', strtotime($off['starts_at'])) : 'Anytime' ?> — 
                                 <?= !empty($off['ends_at']) ? date('d M Y', strtotime($off['ends_at'])) : 'No expiry' ?>
@@ -206,7 +296,14 @@ require_once APP_ROOT . '/includes/admin-header.php';
                                     <?= (int)$off['is_active'] === 1 ? 'Active' : 'Inactive' ?>
                                 </span>
                             </td>
-                            <td style="text-align:right;">
+                            <td style="text-align:right;white-space:nowrap;">
+                                <a href="<?= e(url('/admin/offers.php?edit=' . (int)$off['id'])) ?>" class="btn btn-outline btn-sm">Edit</a>
+                                <form method="POST" action="<?= e(url('/admin/offers.php')) ?>" style="display:inline;">
+                                    <?= csrf_field() ?>
+                                    <input type="hidden" name="action" value="toggle_offer">
+                                    <input type="hidden" name="offer_id" value="<?= (int)$off['id'] ?>">
+                                    <button type="submit" class="btn btn-outline btn-sm"><?= (int)$off['is_active'] === 1 ? 'Pause' : 'Resume' ?></button>
+                                </form>
                                 <button type="button" class="btn btn-danger btn-sm"
                                         onclick="openConfirmModal({
                                             title: 'Delete Offer?',

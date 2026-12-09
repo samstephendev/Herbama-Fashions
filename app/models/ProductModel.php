@@ -284,6 +284,7 @@ class ProductModel
                  WHERE is_active = 1
                    AND (starts_at IS NULL OR starts_at <= NOW())
                    AND (ends_at IS NULL OR ends_at >= NOW())
+                   AND (usage_limit IS NULL OR usage_count < usage_limit)
                  ORDER BY id DESC LIMIT 1'
             );
             $stmt->execute();
