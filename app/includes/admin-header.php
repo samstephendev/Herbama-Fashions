@@ -46,8 +46,8 @@ $pageTitle = isset($pageTitle) ? e($pageTitle) . ' — Heramba Admin' : 'Heramba
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     
     <!-- CSS Design Tokens & Base -->
-    <link rel="stylesheet" href="<?= e(asset('/assets/css/tokens.css')) ?>">
-    <link rel="stylesheet" href="<?= e(asset('/assets/css/responsive.css')) ?>">
+    <link rel="stylesheet" href="<?= e(asset_v('/assets/css/tokens.css')) ?>">
+    <link rel="stylesheet" href="<?= e(asset_v('/assets/css/responsive.css')) ?>">
     
     <script>
         window.SITE_URL = '<?= e(rtrim(SITE_URL, '/')) ?>';

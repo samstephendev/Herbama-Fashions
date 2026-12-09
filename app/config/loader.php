@@ -361,6 +361,22 @@ if (!function_exists('asset')) {
     }
 }
 
+if (!function_exists('asset_v')) {
+    /**
+     * asset() plus a ?v= stamp taken from the file's modification time, so browsers
+     * fetch the new copy after each deploy (static files are cached for a year).
+     */
+    function asset_v(string $path): string
+    {
+        $p = ltrim($path, '/');
+        if (!str_starts_with($p, 'assets/')) {
+            $p = 'assets/' . $p;
+        }
+        $mtime = @filemtime(BASE_ROOT . '/public_html/' . $p);
+        return asset($p) . '?v=' . ($mtime ?: '1');
+    }
+}
+
 if (!function_exists('image_url')) {
     /**
      * URL for a stored product or banner image, whatever form it was saved in:

@@ -1998,3 +1998,91 @@ textarea.form-control {
 .product-price-box > span {
     white-space: nowrap;
 }
+
+/* ==========================================================================
+   ANDROID PHONE POLISH (Xiaomi / Redmi / Poco, Vivo / iQOO, Samsung, OnePlus…)
+   Checked at 280–432px wide, short and tall screens, and landscape.
+   ========================================================================== */
+
+/* Keep the light design: stop Chrome's "darken websites" and similar force-dark modes
+   from inverting colours and form fields. */
+:root {
+    color-scheme: only light;
+}
+
+/* No grey/blue flash box when tapping links and buttons on Android */
+a, button, label, summary, [role="button"] {
+    -webkit-tap-highlight-color: transparent;
+}
+
+/* Hero slider: slides had different heights (up to ~36px on phones), so the whole page
+   below jumped every time it changed slide. Stack every slide in one grid cell so the
+   carousel always takes the tallest slide's height and nothing moves. */
+.hero-carousel {
+    display: grid;
+}
+.hero-slide {
+    display: block;
+    grid-area: 1 / 1;
+    min-width: 0;
+}
+.hero-slide:not(.is-active) {
+    visibility: hidden;
+    pointer-events: none;
+}
+.hero-slide__inner {
+    height: 100%;
+    box-sizing: border-box;
+}
+@media (max-width: 767px) {
+    .hero-slide__inner {
+        justify-content: center;   /* shorter slides sit centred, not stuck to the top */
+    }
+}
+
+/* Swipe rows (category tiles etc.) should not drag the whole page sideways or trigger
+   the browser's back gesture when they reach the end. */
+.category-grid,
+.subcategories-bar,
+.account-tabs {
+    overscroll-behavior-x: contain;
+}
+
+/* Gesture-bar / edge-to-edge phones: keep floating things clear of the system bar */
+.floating-whatsapp {
+    bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+    right: max(24px, env(safe-area-inset-right, 0px));
+}
+@media (max-width: 599px) {
+    .floating-whatsapp {
+        bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+        right: max(14px, env(safe-area-inset-right, 0px));
+    }
+}
+.toast-notice {
+    bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+}
+
+/* Product page on phones: the sticky "Add to Cart / Buy Now" bar is ~78px tall, but the
+   page only reserved 60px, so the last footer line sat under it; and the "Added to cart"
+   toast appeared behind the bar where nobody could see it. */
+@media (max-width: 767px) {
+    body.page-product-detail {
+        padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+    }
+    body.page-product-detail .floating-whatsapp {
+        bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+    }
+    body.page-product-detail .toast-notice {
+        bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+    }
+}
+/* 768–900px (tablets, phones in landscape): the sticky bar is hidden there, so drop its gap */
+@media (min-width: 768px) and (max-width: 900px) {
+    body.page-product-detail {
+        padding-bottom: 0;
+    }
+    body.page-product-detail .floating-whatsapp {
+        bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+    }
+}
