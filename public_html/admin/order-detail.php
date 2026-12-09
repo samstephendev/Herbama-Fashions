@@ -118,7 +118,7 @@ require_once APP_ROOT . '/includes/admin-header.php';
     </div>
 </div>
 
-<div style="display:grid;grid-template-columns:2fr 1fr;gap:1.5rem;">
+<div class="admin-split" style="display:grid;grid-template-columns:2fr 1fr;gap:1.5rem;">
 
     <!-- Left Column: Order Items & Delivery -->
     <div>

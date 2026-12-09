@@ -27,7 +27,7 @@ require_once APP_ROOT . '/includes/header.php';
         <h2 style="font-family:var(--font-serif); color:var(--color-maroon); font-size:1.6rem; margin-bottom:0.75rem;">Natural &amp; Baby-Safe Materials</h2>
         <p>A child's skin is up to 30% thinner than an adult’s, making it significantly more sensitive to synthetic dyes and rough polyesters. At Heramba Fashion, our philosophy is rooted in gentle natural textiles:</p>
 
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:1.25rem; margin:1.75rem 0;">
+        <div class="form-two-col" style="display:grid; grid-template-columns:1fr 1fr; gap:1.25rem; margin:1.75rem 0;">
             <div style="background:var(--color-blush-card); padding:1.25rem; border-radius:12px;">
                 <h4 style="font-family:var(--font-serif); color:var(--color-maroon); font-size:1.1rem; margin-bottom:0.35rem;">Pure Combed Cotton</h4>
                 <p style="font-size:0.85rem; color:var(--color-dark-muted); margin:0;">Extra-long staple fibers that feel silky smooth against the skin and improve in softness with every wash.</p>

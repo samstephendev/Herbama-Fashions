@@ -410,7 +410,7 @@ require_once APP_ROOT . '/includes/header.php';
             <h2 id="reviews-title" class="section-title">Verified Customer Reviews</h2>
         </div>
 
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:1.25rem;">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap:1.25rem;">
             <?php if (!empty($reviews)): ?>
                 <?php foreach ($reviews as $rev): ?>
                     <div class="review-card">

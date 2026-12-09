@@ -45,7 +45,7 @@ require_once APP_ROOT . '/includes/admin-header.php';
     </a>
 </div>
 
-<div style="display:grid;grid-template-columns:1fr 2fr;gap:1.5rem;">
+<div class="admin-split" style="display:grid;grid-template-columns:1fr 2fr;gap:1.5rem;">
 
     <!-- Left Column: Profile Card -->
     <div>

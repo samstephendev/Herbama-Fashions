@@ -43,7 +43,7 @@ require_once APP_ROOT . '/includes/header.php';
         <h2 style="font-size:1.4rem; color:var(--color-maroon); margin-bottom:1rem; text-align:center;">
             Available Coupon Codes
         </h2>
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:1.25rem;">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap:1.25rem;">
             <?php foreach ($activeOffers as $offer): ?>
                 <div style="background:var(--color-blush-card); border:1.5px dashed var(--color-gold); border-radius:14px; padding:1.25rem; display:flex; justify-content:space-between; align-items:center;">
                     <div>

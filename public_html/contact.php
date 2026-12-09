@@ -57,7 +57,7 @@ require_once APP_ROOT . '/includes/header.php';
         <div class="alert alert-error" style="margin-bottom:2rem;"><?= e($errorMsg) ?></div>
     <?php endif; ?>
 
-    <div style="display:grid; grid-template-columns:1fr 1.35fr; gap:2.5rem; align-items:start;">
+    <div class="contact-layout" style="display:grid; grid-template-columns:1fr 1.35fr; gap:2.5rem; align-items:start;">
         
         <!-- Left: Contact Details & Direct WhatsApp Card -->
         <div style="background:#FFFFFF; border:1px solid var(--color-border); border-radius:18px; padding:2rem; box-shadow:var(--shadow-sm);">
@@ -109,7 +109,7 @@ require_once APP_ROOT . '/includes/header.php';
                     <input type="text" id="contact-name" name="name" class="form-control" placeholder="e.g. Priya Sundaram" required maxlength="120">
                 </div>
 
-                <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">
+                <div class="form-two-col" style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">
                     <div class="form-group">
                         <label for="contact-email" class="form-label form-label--required">Email Address</label>
                         <input type="email" id="contact-email" name="email" class="form-control" placeholder="priya@example.com" required maxlength="255">
