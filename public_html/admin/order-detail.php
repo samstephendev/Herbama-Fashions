@@ -43,8 +43,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = trim($_POST['action'] ?? '');
 
     if ($action === 'mark_paid') {
-        $paymentRef = trim($_POST['payment_ref'] ?? '');
-        $note       = trim($_POST['note'] ?? 'Payment confirmed manually by admin.');
+        // Trimmed to the column sizes (payment_ref 255, note 500) so long input can't fail the save
+        $paymentRef = mb_substr(trim((string)($_POST['payment_ref'] ?? '')), 0, 255);
+        $note       = mb_substr(trim((string)($_POST['note'] ?? 'Payment confirmed manually by admin.')), 0, 500);
 
         $res = $orderModel->markPaid($orderId, $adminId, $paymentRef ?: null, $note);
         if ($res['ok']) {
@@ -57,8 +58,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($action === 'update_status') {
-        $newStatus = trim($_POST['status'] ?? '');
-        $note      = trim($_POST['note'] ?? '');
+        $newStatus = trim((string)($_POST['status'] ?? ''));
+        $note      = mb_substr(trim((string)($_POST['note'] ?? '')), 0, 500);
 
         if ($newStatus !== '') {
             $res = $orderModel->updateStatus($orderId, $newStatus, $adminId, $note ?: null);
