@@ -1025,6 +1025,40 @@ foreach (glob(BASE_ROOT . '/public_html/admin/*.php') as $adminFile) {
 }
 report("Every admin page checks admin access before handling POST", $guardOk);
 
+// ── 17. Uploaded images kept in the database (Render disk is not persistent) ─
+echo "\n── 17. Uploaded images in the database ──\n";
+$dbRef = new ReflectionProperty(Database::class, 'instance');
+$dbRef->setAccessible(true);
+$prevDb = $dbRef->getValue();
+$dbRef->setValue(null, $testPdo);
+
+$tmpImg = tempnam(sys_get_temp_dir(), 'img');
+file_put_contents($tmpImg, "\xFF\xD8\xFF\xE0fake-jpeg-bytes");
+report("Saving fails safely when the image table is missing", ImageStore::save('prod_00112233aabbccdd.jpg', 'image/jpeg', $tmpImg) === false);
+
+$testPdo->exec("CREATE TABLE image_blobs (id INTEGER PRIMARY KEY AUTOINCREMENT, file_name TEXT NOT NULL UNIQUE, mime_type TEXT NOT NULL, byte_size INTEGER NOT NULL DEFAULT 0, data BLOB NOT NULL, created_at TEXT DEFAULT CURRENT_TIMESTAMP)");
+report("Image is stored in the database", ImageStore::save('prod_00112233aabbccdd.jpg', 'image/jpeg', $tmpImg) === true);
+$got = ImageStore::fetch('prod_00112233aabbccdd.jpg');
+report("Stored image comes back byte for byte", $got !== null && $got['data'] === file_get_contents($tmpImg) && $got['mime_type'] === 'image/jpeg');
+report("Names outside the upload pattern are refused", ImageStore::save('../evil.php', 'image/jpeg', $tmpImg) === false && ImageStore::fetch('../../app/config/config.php') === null);
+
+$pmImg = makeModel('ProductModel');
+$imgId = $pmImg->addImage(1, 'prod_00112233aabbccdd.jpg', 'test', false);
+$pmImg->deleteImage($imgId, 1);
+report("Deleting a product image also deletes its stored copy", ImageStore::fetch('prod_00112233aabbccdd.jpg') === null);
+
+ImageStore::save('banner_0011223344556677.png', 'image/png', $tmpImg);
+ImageStore::delete('/media.php?f=banner_0011223344556677.png');
+report("Banner image is removed by its /media.php address", ImageStore::fetch('banner_0011223344556677.png') === null);
+@unlink($tmpImg);
+$dbRef->setValue(null, $prevDb);
+
+$base = rtrim(SITE_URL, '/');
+report("Bare uploaded name links to /media.php", image_url('prod_00112233aabbccdd.jpg') === $base . '/media.php?f=prod_00112233aabbccdd.jpg');
+report("Seeded /uploads/ path is kept as is", image_url('/uploads/products/x/1.jpg') === $base . '/uploads/products/x/1.jpg' && image_url('uploads/products/x/1.jpg') === $base . '/uploads/products/x/1.jpg');
+report("Banner /media.php and /assets paths are kept", image_url('/media.php?f=banner_ab12cd34ef567890.jpg') === $base . '/media.php?f=banner_ab12cd34ef567890.jpg' && image_url('/assets/images/banner1.svg') === $base . '/assets/images/banner1.svg');
+report("Full URLs pass through and empty paths get the placeholder", image_url('https://cdn.example.com/a.jpg') === 'https://cdn.example.com/a.jpg' && str_ends_with(image_url(''), '/assets/images/placeholder.svg'));
+
 echo "\n========================================================\n";
 $total = count($results);
 $pass = count(array_filter($results, fn($r) => $r['passed']));

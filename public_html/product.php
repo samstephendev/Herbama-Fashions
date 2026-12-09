@@ -109,8 +109,8 @@ require_once APP_ROOT . '/includes/header.php';
                 <?php if (!empty($images)): ?>
                     <?php foreach ($images as $idx => $img): ?>
                         <div class="product-thumb <?= $idx === 0 ? 'is-active' : '' ?>" 
-                             data-img-src="<?= e($img['image_path']) ?>">
-                            <img src="<?= e($img['image_path']) ?>" 
+                             data-img-src="<?= e(image_url($img['image_path'])) ?>">
+                            <img src="<?= e(image_url($img['image_path'])) ?>" 
                                  alt="<?= e($product['name']) ?> thumbnail <?= $idx + 1 ?>" 
                                  width="80" 
                                  height="100"
@@ -125,7 +125,7 @@ require_once APP_ROOT . '/includes/header.php';
             </div>
 
             <div class="product-gallery__main">
-                <img src="<?= e($primaryImg) ?>" 
+                <img src="<?= e(image_url($primaryImg)) ?>" 
                      id="product-main-image" 
                      alt="<?= e($product['name']) ?>" 
                      width="550" 

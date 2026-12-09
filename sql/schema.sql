@@ -66,6 +66,23 @@ CREATE TABLE `users` (
   COMMENT='Registered customers and admin accounts';
 
 -- =============================================================================
+-- TABLE: image_blobs (admin-uploaded images; Render disk is not persistent)
+-- =============================================================================
+CREATE TABLE IF NOT EXISTS `image_blobs` (
+  `id`          BIGINT UNSIGNED  NOT NULL AUTO_INCREMENT,
+  `file_name`   VARCHAR(100)     NOT NULL COMMENT 'e.g. prod_ab12cd34.jpg — what product_images.image_path stores',
+  `mime_type`   VARCHAR(50)      NOT NULL,
+  `byte_size`   INT UNSIGNED     NOT NULL DEFAULT 0,
+  `data`        MEDIUMBLOB       NOT NULL,
+  `created_at`  DATETIME         NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_image_blobs_file_name` (`file_name`)
+) ENGINE=InnoDB
+  DEFAULT CHARSET=utf8mb4
+  COLLATE=utf8mb4_unicode_ci
+  COMMENT='Admin-uploaded images (Render disk is not persistent)';
+
+-- =============================================================================
 -- TABLE: addresses
 -- =============================================================================
 CREATE TABLE `addresses` (
