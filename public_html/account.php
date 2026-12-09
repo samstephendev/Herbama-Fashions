@@ -78,8 +78,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($newPass !== $confirmPass) {
             $errors[] = 'New passwords do not match.';
         }
-        if (!Sanitize::validatePassword($newPass)) {
-            $errors[] = 'New password must be at least 8 characters with uppercase, lowercase and a digit.';
+        if ($newPass !== '' && ($pwError = Sanitize::passwordError($newPass)) !== null) {
+            $errors[] = 'New ' . lcfirst($pwError);
         }
 
         if ($errors) {

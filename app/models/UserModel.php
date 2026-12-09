@@ -33,8 +33,8 @@ class UserModel
     public function register(string $fullName, string $email, string $password, ?string $phone = null): array
     {
         // Validate password strength
-        if (!Sanitize::validatePassword($password)) {
-            return ['ok' => false, 'error' => 'Password must be at least 8 characters with uppercase, lowercase and a digit.'];
+        if (($pwError = Sanitize::passwordError($password)) !== null) {
+            return ['ok' => false, 'error' => $pwError];
         }
 
         // Check email uniqueness
@@ -211,8 +211,8 @@ class UserModel
     /** Change a user's own password (requires current password). */
     public function changePassword(int $userId, string $currentPassword, string $newPassword): array
     {
-        if (!Sanitize::validatePassword($newPassword)) {
-            return ['ok' => false, 'error' => 'New password does not meet strength requirements.'];
+        if (($pwError = Sanitize::passwordError($newPassword)) !== null) {
+            return ['ok' => false, 'error' => $pwError];
         }
 
         $stmt = $this->db->prepare('SELECT password_hash FROM users WHERE id=:id LIMIT 1');
@@ -287,8 +287,8 @@ class UserModel
      */
     public function resetPasswordWithToken(string $email, string $rawToken, string $newPassword): array
     {
-        if (!Sanitize::validatePassword($newPassword)) {
-            return ['ok' => false, 'error' => 'Password must be at least 8 characters with uppercase, lowercase and a digit.'];
+        if (($pwError = Sanitize::passwordError($newPassword)) !== null) {
+            return ['ok' => false, 'error' => $pwError];
         }
 
         if (!$this->verifyPasswordResetToken($email, $rawToken)) {
@@ -538,8 +538,8 @@ class UserModel
     /** Admin: create a new admin account. */
     public function createAdmin(string $fullName, string $email, string $password, int $creatorId): array
     {
-        if (!Sanitize::validatePassword($password)) {
-            return ['ok' => false, 'error' => 'Password must be at least 8 characters with uppercase, lowercase and a digit.'];
+        if (($pwError = Sanitize::passwordError($password)) !== null) {
+            return ['ok' => false, 'error' => $pwError];
         }
 
         $stmt = $this->db->prepare('SELECT id FROM users WHERE email = :email LIMIT 1');
@@ -621,7 +621,7 @@ class UserModel
             return ['ok' => false, 'error' => 'Please provide a valid email address.'];
         }
 
-        if (strlen($password) < 12) {
+        if (mb_strlen($password, 'UTF-8') < 12) {
             return ['ok' => false, 'error' => 'Admin password must be at least 12 characters long.'];
         }
 

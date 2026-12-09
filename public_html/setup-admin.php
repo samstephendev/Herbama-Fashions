@@ -106,7 +106,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Please enter your full name.';
     } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
         $error = 'Please enter a valid email address.';
-    } elseif (strlen($password) < 12) {
+    } elseif (mb_strlen($password, 'UTF-8') < 12) {
         $error = 'Password must be at least 12 characters in length.';
     } elseif ($password !== $confirmPassword) {
         $error = 'Passwords do not match. Please re-enter.';
@@ -350,5 +350,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     </div>
 </div>
 
+<script src="<?= e(asset('js/password-fields.js') . '?v=' . (@filemtime(BASE_ROOT . '/public_html/assets/js/password-fields.js') ?: '1')) ?>"></script>
 </body>
 </html>

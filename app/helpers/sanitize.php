@@ -81,17 +81,35 @@ class Sanitize
         return mb_substr(trim($slug, '-'), 0, $maxLen, 'UTF-8');
     }
 
+    /** Minimum number of characters for any customer/admin password. */
+    public const PASSWORD_MIN_LENGTH = 8;
+
     /**
-     * Validate a password:
-     * - Min 8 characters
-     * - At least one uppercase, one lowercase, one digit
+     * Explain why a password is not acceptable, or return null if it is.
+     * Rules: at least 8 characters, one uppercase, one lowercase, one digit.
+     * Length is counted in characters (mb_strlen), not bytes.
      */
+    public static function passwordError(string $password): ?string
+    {
+        if (mb_strlen($password, 'UTF-8') < self::PASSWORD_MIN_LENGTH) {
+            return 'Password must be at least ' . self::PASSWORD_MIN_LENGTH . ' characters long.';
+        }
+        if (!preg_match('/[A-Z]/', $password)) {
+            return 'Password must contain at least one uppercase letter.';
+        }
+        if (!preg_match('/[a-z]/', $password)) {
+            return 'Password must contain at least one lowercase letter.';
+        }
+        if (!preg_match('/[0-9]/', $password)) {
+            return 'Password must contain at least one number.';
+        }
+        return null;
+    }
+
+    /** Validate a password against passwordError()'s rules. */
     public static function validatePassword(string $password): bool
     {
-        return strlen($password) >= 8
-            && preg_match('/[A-Z]/', $password)
-            && preg_match('/[a-z]/', $password)
-            && preg_match('/[0-9]/', $password);
+        return self::passwordError($password) === null;
     }
 
     /** Validate that a string is one of an allowed set of values. */
