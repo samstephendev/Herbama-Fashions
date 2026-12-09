@@ -361,6 +361,32 @@ if (!function_exists('asset')) {
     }
 }
 
+if (!function_exists('image_url')) {
+    /**
+     * URL for a stored product or banner image, whatever form it was saved in:
+     * full URL, site path (/uploads/..., /assets/...), or a bare uploaded file name
+     * (prod_xxx.jpg), which is served from the database by /media.php.
+     */
+    function image_url(?string $path): string
+    {
+        $path = trim((string) $path);
+        if ($path === '') {
+            return asset('/assets/images/placeholder.svg');
+        }
+        if (preg_match('#^https?://#i', $path)) {
+            return $path;
+        }
+        if (preg_match('/^(prod|banner)_[a-f0-9]+\.(jpe?g|png|webp|svg)$/', $path)) {
+            return url('/media.php?f=' . rawurlencode($path));
+        }
+        $p = ltrim($path, '/');
+        if (str_starts_with($p, 'assets/') || str_starts_with($p, 'uploads/') || str_starts_with($p, 'media.php')) {
+            return url('/' . $p);
+        }
+        return url('/uploads/' . $p);
+    }
+}
+
 // ── 5. Error Reporting & Logging Setup ────────────────────────────────────────
 if (APP_ENV === 'production') {
     ini_set('display_errors',         '0');

@@ -634,7 +634,7 @@ require_once APP_ROOT . '/includes/header.php';
             <div class="wl-card">
                 <a href="<?= url('/product.php?slug=' . urlencode($wl['slug'])) ?>">
                     <img class="wl-img"
-                         src="<?= $wl['primary_image'] ? e(asset('/uploads/' . $wl['primary_image'])) : e(asset('/assets/images/placeholder.svg')) ?>"
+                         src="<?= $wl['primary_image'] ? e(image_url($wl['primary_image'])) : e(asset('/assets/images/placeholder.svg')) ?>"
                          alt="<?= e($wl['name']) ?>"
                          onerror="this.src='<?= e(asset('/assets/images/placeholder.svg')) ?>'">
                 </a>

@@ -680,7 +680,7 @@ require_once APP_ROOT . '/includes/header.php';
                         <li class="summary-item">
                             <div class="summary-item__image">
                                 <?php if (!empty($item['primary_image'])): ?>
-                                    <img src="<?= e(asset('/uploads/' . $item['primary_image'])) ?>"
+                                    <img src="<?= e(image_url($item['primary_image'])) ?>"
                                          alt="<?= e($item['product_name']) ?>"
                                          width="52" height="52"
                                          loading="lazy">

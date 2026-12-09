@@ -174,7 +174,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $count = count($_FILES['images']['name']);
             for ($i = 0; $i < $count; $i++) {
-                if ($_FILES['images']['error'][$i] === UPLOAD_ERR_OK) {
+                $uploadErr = $_FILES['images']['error'][$i];
+                if ($uploadErr === UPLOAD_ERR_INI_SIZE || $uploadErr === UPLOAD_ERR_FORM_SIZE) {
+                    // Previously skipped silently, so the photo just never appeared
+                    $uploadErrors[] = "File {$_FILES['images']['name'][$i]} is larger than the server allows ("
+                        . ini_get('upload_max_filesize') . '). Please resize it and upload again.';
+                    continue;
+                }
+                if ($uploadErr !== UPLOAD_ERR_OK && $uploadErr !== UPLOAD_ERR_NO_FILE) {
+                    $uploadErrors[] = "File {$_FILES['images']['name'][$i]} could not be uploaded. Please try again.";
+                    continue;
+                }
+                if ($uploadErr === UPLOAD_ERR_OK) {
                     $tmpPath  = $_FILES['images']['tmp_name'][$i];
                     $fileSize = $_FILES['images']['size'][$i];
 
@@ -203,7 +214,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $randomName = 'prod_' . bin2hex(random_bytes(10)) . '.' . $ext;
                     $destPath   = rtrim(UPLOAD_DIR, '/\\') . DIRECTORY_SEPARATOR . $randomName;
 
-                    if (move_uploaded_file($tmpPath, $destPath)) {
+                    // Keep the image in the database (Render's disk is wiped on restart);
+                    // fall back to the uploads folder if the image_blobs table is missing.
+                    if (ImageStore::save($randomName, $mime, $tmpPath) || move_uploaded_file($tmpPath, $destPath)) {
                         // If it's the very first image for the product, make it primary
                         $existingCount = count($productModel->getProductImages($targetId));
                         $isPrimary     = ($existingCount === 0);
@@ -347,7 +360,7 @@ require_once APP_ROOT . '/includes/admin-header.php';
                         <?php if ($img['is_primary']): ?>
                             <span style="position:absolute;top:4px;left:4px;background:var(--admin-maroon);color:#fff;font-size:0.65rem;font-weight:700;padding:2px 6px;border-radius:4px;">PRIMARY</span>
                         <?php endif; ?>
-                        <img src="<?= e(asset('/uploads/' . $img['image_path'])) ?>" alt="" 
+                        <img src="<?= e(image_url($img['image_path'])) ?>" alt="" 
                              style="width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:4px;"
                              onerror="this.src='<?= e(asset('/assets/images/placeholder.svg')) ?>'">
                         

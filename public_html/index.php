@@ -50,7 +50,7 @@ require_once APP_ROOT . '/includes/header.php';
                     </div>
 
                     <div class="hero-slide__media">
-                        <img src="<?= e(asset($banner['image_url'])) ?>" 
+                        <img src="<?= e(image_url($banner['image_url'])) ?>" 
                              alt="<?= e($banner['title']) ?>" 
                              width="480" 
                              height="360"

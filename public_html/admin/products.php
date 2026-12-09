@@ -102,7 +102,7 @@ require_once APP_ROOT . '/includes/admin-header.php';
                 <?php foreach ($products as $p): ?>
                 <?php 
                     $imgs = $productModel->getProductImages((int)$p['id']);
-                    $thumb = !empty($imgs[0]['image_path']) ? asset('/uploads/' . $imgs[0]['image_path']) : asset('/assets/images/placeholder.svg');
+                    $thumb = !empty($imgs[0]['image_path']) ? image_url($imgs[0]['image_path']) : asset('/assets/images/placeholder.svg');
                 ?>
                 <tr>
                     <td>

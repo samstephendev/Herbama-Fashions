@@ -132,10 +132,15 @@ class BannerModel
     /** Admin: delete a banner. */
     public function deleteBanner(int $id, int $adminId): bool
     {
+        $img = $this->db->prepare('SELECT image_url FROM banners WHERE id = :id');
+        $img->execute([':id' => $id]);
+        $imageUrl = (string) ($img->fetchColumn() ?: '');
+
         $stmt = $this->db->prepare('DELETE FROM banners WHERE id = :id');
         $stmt->execute([':id' => $id]);
         $ok = $stmt->rowCount() > 0;
         if ($ok) {
+            ImageStore::delete($imageUrl);
             db_audit_log('BANNER_DELETED', ['banner_id' => $id], $adminId, 'banners', $id);
         }
         return $ok;

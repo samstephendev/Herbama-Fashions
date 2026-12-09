@@ -53,7 +53,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 };
                 $newName = 'banner_' . bin2hex(random_bytes(8)) . '.' . $ext;
                 $dest    = rtrim(UPLOAD_DIR, '/\\') . DIRECTORY_SEPARATOR . $newName;
-                if (move_uploaded_file($tmpPath, $dest)) {
+                if (ImageStore::save($newName, $mime, $tmpPath)) {
+                    $imageUrl = '/media.php?f=' . $newName;   // kept in the database (Render's disk is wiped on restart)
+                } elseif (move_uploaded_file($tmpPath, $dest)) {
                     $imageUrl = '/uploads/' . $newName;
                 }
             }
@@ -194,7 +196,7 @@ require_once APP_ROOT . '/includes/admin-header.php';
                         <?php foreach ($banners as $b): ?>
                         <tr>
                             <td>
-                                <img src="<?= e(asset($b['image_url'])) ?>" alt="" 
+                                <img src="<?= e(image_url($b['image_url'])) ?>" alt="" 
                                      style="width:60px;height:45px;object-fit:cover;border-radius:6px;border:1px solid #ddd;"
                                      onerror="this.src='<?= e(asset('/assets/images/placeholder.svg')) ?>'">
                             </td>

@@ -183,7 +183,7 @@ require_once APP_ROOT . '/includes/header.php';
                             <?php
                             // Determine the placeholder or actual image URL
                             $imgSrc = !empty($item['primary_image'])
-                                ? asset($item['primary_image'])
+                                ? image_url($item['primary_image'])
                                 : asset('/assets/images/placeholder.svg');
 
                             // For DB cart rows, cart_item_id is an integer.

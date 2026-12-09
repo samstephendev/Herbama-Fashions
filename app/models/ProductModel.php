@@ -636,10 +636,17 @@ class ProductModel
     /** Admin: delete a product. */
     public function deleteProduct(int $id, int $adminId): bool
     {
+        $paths = $this->db->prepare('SELECT image_path FROM product_images WHERE product_id = :id');
+        $paths->execute([':id' => $id]);
+        $imagePaths = $paths->fetchAll(PDO::FETCH_COLUMN);
+
         $stmt = $this->db->prepare('DELETE FROM products WHERE id = :id');
         $stmt->execute([':id' => $id]);
         $ok = $stmt->rowCount() > 0;
         if ($ok) {
+            foreach ($imagePaths as $path) {
+                ImageStore::delete((string) $path);
+            }
             db_audit_log('PRODUCT_DELETED', ['product_id' => $id], $adminId, 'products', $id);
         }
         return $ok;
@@ -668,10 +675,15 @@ class ProductModel
     /** Admin: delete product image. */
     public function deleteImage(int $imageId, int $adminId): bool
     {
+        $path = $this->db->prepare('SELECT image_path FROM product_images WHERE id = :id');
+        $path->execute([':id' => $imageId]);
+        $imagePath = (string) ($path->fetchColumn() ?: '');
+
         $stmt = $this->db->prepare('DELETE FROM product_images WHERE id = :id');
         $stmt->execute([':id' => $imageId]);
         $ok = $stmt->rowCount() > 0;
         if ($ok) {
+            ImageStore::delete($imagePath);
             db_audit_log('PRODUCT_IMAGE_DELETED', ['image_id' => $imageId], $adminId, 'product_images', $imageId);
         }
         return $ok;
