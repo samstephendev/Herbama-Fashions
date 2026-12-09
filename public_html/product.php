@@ -486,6 +486,7 @@ document.addEventListener('DOMContentLoaded', function () {
         formData.append('variant_id', vid);
         formData.append('quantity', qty);
         formData.append('_csrf', csrf);
+        formData.append('return_to', window.location.pathname + window.location.search);
 
         const baseUrl = (window.SITE_URL || '').replace(/\/$/, '');
         fetch(baseUrl + '/api/cart.php', {
@@ -495,6 +496,11 @@ document.addEventListener('DOMContentLoaded', function () {
         })
         .then(res => res.json())
         .then(data => {
+            if (data.login_required && data.redirect) {
+                showToast(data.error || 'Please log in to add items to your cart.', '🔑');
+                setTimeout(() => { window.location.href = data.redirect; }, 900);
+                return;
+            }
             if (data.ok) {
                 const badge = document.getElementById('cart-badge');
                 if (badge && typeof data.count !== 'undefined') {

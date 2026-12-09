@@ -17,6 +17,23 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 csrf_verify();
 
+// Shoppers must be logged in to add to the cart. Send them to the login page and
+// bring them back to the product they were looking at.
+if (!Session::isLoggedIn()) {
+    $returnTo = is_string($_POST['return_to'] ?? null) ? $_POST['return_to'] : '';
+    if (!preg_match('#^/(?![/\\\\])[^\r\n\0]*$#', $returnTo)) {
+        $returnTo = '/';
+    }
+    http_response_code(401);
+    echo json_encode([
+        'ok'             => false,
+        'login_required' => true,
+        'error'          => 'Please log in to add items to your cart.',
+        'redirect'       => url('/login.php?next=' . rawurlencode($returnTo)),
+    ]);
+    exit;
+}
+
 $productId = postInt('product_id');
 $variantId = postInt('variant_id');
 $rawQty    = postInt('quantity') ?? 1;

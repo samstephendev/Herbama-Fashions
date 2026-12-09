@@ -1858,3 +1858,143 @@ textarea.form-control {
         height: 40px;
     }
 }
+
+/* Footer newsletter on phones: the white pill wrapper stretched around the stacked
+   input + button and made a lopsided blob that spilled past the edges.
+   Now the email box and the Join button are two neat full-width pills. */
+.newsletter-form {
+    max-width: 100%;
+    min-width: 0;
+}
+.newsletter-input {
+    min-width: 0;
+}
+@media (max-width: 767px) {
+    .newsletter-form {
+        background: transparent;
+        padding: 0;
+        border-radius: 0;
+        gap: 0.6rem;
+    }
+    .newsletter-input {
+        width: 100%;
+        flex: none;
+        background: #FFFFFF;
+        color: var(--color-dark);
+        min-height: 46px;
+        padding: 0.7rem 1.1rem;
+        border-radius: var(--radius-pill);
+    }
+    .newsletter-btn {
+        border-radius: var(--radius-pill);
+        border: 1.5px solid rgba(255, 249, 243, 0.85);
+    }
+    /* "Stay in the Loop" isn't a fold-out list, so no ▾ arrow */
+    .site-footer__heading--static {
+        cursor: default;
+    }
+    .site-footer__heading--static::after {
+        content: none !important;
+    }
+}
+@media (max-width: 767px) {
+    .site-footer__heading--static {
+        margin-top: 0.75rem;
+    }
+}
+
+/* Product cards: the size list wrapped onto two cramped lines inside its pill
+   next to the cart button. Keep it on one line and end with "…" if it's long. */
+.product-card__footer {
+    gap: 0.4rem;
+    min-width: 0;
+}
+.product-card__age-chip {
+    min-width: 0;
+    flex: 0 1 auto;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.product-card__footer > :not(.product-card__age-chip) {
+    flex-shrink: 0;
+}
+
+/* The 60px bottom padding is room for the product page's sticky Buy bar; on other
+   pages it left an empty cream strip under the footer on phones. */
+@media (max-width: 900px) {
+    body:not(.page-product-detail) {
+        padding-bottom: 0;
+    }
+}
+
+/* "Item added to cart" toast: hidden properly when not showing, and kept on one line */
+.toast-notice {
+    opacity: 0;
+    visibility: hidden;
+    white-space: nowrap;
+    max-width: calc(100vw - 2rem);
+    transition: transform 0.25s ease, opacity 0.25s ease, visibility 0.25s;
+}
+.toast-notice.is-visible {
+    opacity: 1;
+    visibility: visible;
+}
+@media (max-width: 1023px) {
+    .filter-sidebar:not(.is-open) {
+        visibility: hidden;       /* closed sheet can never peek over the products */
+    }
+}
+
+/* ==========================================================================
+   FLUID SCALE
+   Headings, hero, section titles and container padding were already fluid
+   (clamp). These remaining fixed sizes now scale smoothly with the screen
+   width as well: same size as before on desktop, gently smaller on phones.
+   ========================================================================== */
+:root {
+    --fluid-space-sm:  clamp(0.75rem, 0.6rem + 0.75vw, 1.25rem);
+    --fluid-space-md:  clamp(1.25rem, 0.9rem + 1.5vw, 2.25rem);
+    --fluid-space-lg:  clamp(2rem, 1.4rem + 2.5vw, 3.5rem);
+    --fluid-text-sm:   clamp(0.8rem, 0.76rem + 0.2vw, 0.9rem);
+    --fluid-text-base: clamp(0.95rem, 0.92rem + 0.15vw, 1rem);
+}
+
+/* Section rhythm */
+.section-header         { margin-bottom: var(--fluid-space-md); }
+.trust-strip            { margin-top: var(--fluid-space-lg); padding-block: clamp(1rem, 0.8rem + 1vw, 1.5rem); }
+.site-footer            { padding-top: var(--fluid-space-lg); }
+.site-footer__grid      { padding-bottom: clamp(1.75rem, 1.2rem + 2vw, 3rem); }
+.product-tabs-wrapper   { margin-block: var(--fluid-space-lg); }
+.section-padding[style*="2.5rem 0"] { padding-block: clamp(1.75rem, 1.2rem + 2vw, 2.5rem) !important; }  /* home sections: was a fixed inline 2.5rem */
+
+/* Text */
+.section-subtitle,
+.collection-hero__tagline  { font-size: var(--fluid-text-base); }
+.site-footer__brand-title  { font-size: clamp(1.3rem, 1.1rem + 1vw, 1.6rem); }
+.product-price-box__current { font-size: clamp(1.5rem, 1.2rem + 1.5vw, 2rem); }
+.category-card__emoji      { font-size: clamp(2.25rem, 1.8rem + 2vw, 3rem); }
+
+/* Product page spacing (desktop unchanged at 3rem / 3.5rem) */
+@media (min-width: 768px) {
+    .product-detail-layout {
+        gap: clamp(1.5rem, 0.5rem + 3vw, 3rem);
+    }
+}
+.product-detail-layout {
+    margin-bottom: var(--fluid-space-lg);
+}
+
+/* Product page on phones: keep short labels on one line */
+.mobile-sticky-bar .btn-pill {
+    white-space: nowrap;
+    padding-inline: clamp(0.75rem, 0.4rem + 1.5vw, 1.5rem);
+    font-size: clamp(0.85rem, 0.78rem + 0.35vw, 1rem);
+}
+.product-price-box {
+    flex-wrap: wrap;
+    row-gap: 0.35rem;
+}
+.product-price-box > span {
+    white-space: nowrap;
+}

@@ -27,6 +27,12 @@ $pageTitle = 'Checkout';
 $bodyClass = 'page-checkout';
 
 // ── Auth & Identity ─────────────────────────────────────────────────────────
+// Shopping requires an account: logged-out visitors sign in first and come back here.
+if (!Session::isLoggedIn()) {
+    Session::flash('error', 'Please log in to check out.');
+    header('Location: ' . url('/login.php?next=' . rawurlencode('/checkout.php')));
+    exit;
+}
 $userId = Session::isLoggedIn() ? (int) Session::userId() : null;
 
 /**
