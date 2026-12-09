@@ -1858,3 +1858,90 @@ textarea.form-control {
         height: 40px;
     }
 }
+
+/* Footer newsletter on phones: the white pill wrapper stretched around the stacked
+   input + button and made a lopsided blob that spilled past the edges.
+   Now the email box and the Join button are two neat full-width pills. */
+.newsletter-form {
+    max-width: 100%;
+    min-width: 0;
+}
+.newsletter-input {
+    min-width: 0;
+}
+@media (max-width: 767px) {
+    .newsletter-form {
+        background: transparent;
+        padding: 0;
+        border-radius: 0;
+        gap: 0.6rem;
+    }
+    .newsletter-input {
+        width: 100%;
+        flex: none;
+        background: #FFFFFF;
+        color: var(--color-dark);
+        min-height: 46px;
+        padding: 0.7rem 1.1rem;
+        border-radius: var(--radius-pill);
+    }
+    .newsletter-btn {
+        border-radius: var(--radius-pill);
+        border: 1.5px solid rgba(255, 249, 243, 0.85);
+    }
+    /* "Stay in the Loop" isn't a fold-out list, so no ▾ arrow */
+    .site-footer__heading--static {
+        cursor: default;
+    }
+    .site-footer__heading--static::after {
+        content: none !important;
+    }
+}
+@media (max-width: 767px) {
+    .site-footer__heading--static {
+        margin-top: 0.75rem;
+    }
+}
+
+/* Product cards: the size list wrapped onto two cramped lines inside its pill
+   next to the cart button. Keep it on one line and end with "…" if it's long. */
+.product-card__footer {
+    gap: 0.4rem;
+    min-width: 0;
+}
+.product-card__age-chip {
+    min-width: 0;
+    flex: 0 1 auto;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.product-card__footer > :not(.product-card__age-chip) {
+    flex-shrink: 0;
+}
+
+/* The 60px bottom padding is room for the product page's sticky Buy bar; on other
+   pages it left an empty cream strip under the footer on phones. */
+@media (max-width: 900px) {
+    body:not(.page-product-detail) {
+        padding-bottom: 0;
+    }
+}
+
+/* "Item added to cart" toast: hidden properly when not showing, and kept on one line */
+.toast-notice {
+    opacity: 0;
+    visibility: hidden;
+    white-space: nowrap;
+    max-width: calc(100vw - 2rem);
+    transition: transform 0.25s ease, opacity 0.25s ease, visibility 0.25s;
+}
+.toast-notice.is-visible {
+    opacity: 1;
+    visibility: visible;
+}
+@media (max-width: 1023px) {
+    .filter-sidebar:not(.is-open) {
+        visibility: hidden;       /* closed sheet can never peek over the products */
+    }
+}

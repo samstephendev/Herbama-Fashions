@@ -181,7 +181,7 @@ $fbUrl    = (string)$settingModel->get('facebook_url', 'https://facebook.com/her
                 </ul>
 
                 <!-- Stay In The Loop -->
-                <h4 class="site-footer__heading" style="margin-bottom:0.5rem;">Stay in the Loop</h4>
+                <h4 class="site-footer__heading site-footer__heading--static" style="margin-bottom:0.5rem;">Stay in the Loop</h4>
                 <p class="site-footer__newsletter-desc">Get secret festive discounts &amp; first access to new collections.</p>
                 <form id="newsletter-subscribe-form" class="newsletter-form" action="<?= url('/api/subscribe.php') ?>" method="POST">
                     <?= csrf_field() ?>
