@@ -284,6 +284,7 @@ if (!defined('SESSION_NAME'))     define('SESSION_NAME',     'hf_sess');
 if (!defined('CSRF_TOKEN_LENGTH'))     define('CSRF_TOKEN_LENGTH',     32);
 if (!defined('LOGIN_MAX_ATTEMPTS'))    define('LOGIN_MAX_ATTEMPTS',    5);
 if (!defined('LOGIN_LOCKOUT_SECONDS')) define('LOGIN_LOCKOUT_SECONDS', 900);
+if (!defined('LOGIN_MAX_ATTEMPTS_PER_IP')) define('LOGIN_MAX_ATTEMPTS_PER_IP', 30);
 if (!defined('HEALTH_CHECK_TOKEN'))    define('HEALTH_CHECK_TOKEN',    (string)env_setting('HEALTH_CHECK_TOKEN', 'hf_health_secret', $fileConfig));
 if (!defined('SETUP_TOKEN'))           define('SETUP_TOKEN',           (string)env_setting('SETUP_TOKEN', 'hf_setup_secret', $fileConfig));
 

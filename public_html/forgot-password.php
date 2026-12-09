@@ -29,7 +29,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
 
     // 2. Sanitise input
-    $email = Sanitize::email($_POST['email'] ?? '');
+    $email = Sanitize::email($_POST['email'] ?? '') ?? '';
 
     // 3. Basic format validation
     if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {

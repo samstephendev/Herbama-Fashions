@@ -4,6 +4,11 @@
 -- Charset : utf8mb4 / utf8mb4_unicode_ci
 -- File    : sql/schema.sql
 -- Re-runnable: drops all tables in reverse FK order before recreating them.
+--
+-- !!! WARNING — DESTRUCTIVE !!!
+-- Importing this file DROPS EVERY TABLE first. On a live database (e.g. Aiven) it
+-- permanently deletes all users, orders, products, offers and settings.
+-- Only run it on a NEW, EMPTY database. Take a backup before touching production.
 -- =============================================================================
 
 SET NAMES utf8mb4;

@@ -47,12 +47,21 @@ class CSRF
         ) {
             http_response_code(403);
             error_log('[CSRF] Token mismatch from IP: ' . ($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
-            // Generic error — no information leakage
+            // Generic error — no information leakage. AJAX callers get JSON they can parse.
+            $isAjax = strcasecmp($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '', 'XMLHttpRequest') === 0
+                || str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json');
+            if ($isAjax) {
+                if (!headers_sent()) {
+                    header('Content-Type: application/json; charset=utf-8');
+                }
+                die(json_encode(['ok' => false, 'error' => 'Your session has expired. Please refresh the page and try again.']));
+            }
             die('Invalid request. Please go back and try again.');
         }
 
-        // Rotate the token after successful verification (double-submit protection)
-        self::rotate();
+        // The token is kept for the whole session (it is rotated on login/logout).
+        // Rotating it on every request broke repeat AJAX actions (second add-to-cart,
+        // wishlist toggles) and any other form already open on the page.
     }
 
     /** Rotate the token (call after each successful form submission). */

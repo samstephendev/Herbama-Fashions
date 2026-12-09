@@ -43,11 +43,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($action === 'update_status' && $orderId > 0) {
         $newStatus = trim($_POST['status'] ?? '');
-        $note      = trim($_POST['note'] ?? null);
+        $note      = trim((string)($_POST['note'] ?? ''));
 
         if ($newStatus !== '') {
-            $orderModel->updateStatus($orderId, $newStatus, $adminId, $note);
-            Session::flash('success', "Order status updated to &quot;{$newStatus}&quot;.");
+            $res = $orderModel->updateStatus($orderId, $newStatus, $adminId, $note !== '' ? $note : null);
+            if ($res['ok']) {
+                Session::flash('success', 'Order status updated to "' . $newStatus . '".');
+            } else {
+                Session::flash('error', $res['error'] ?? 'Could not update the order status.');
+            }
         }
         header('Location: ' . url('/admin/orders.php'));
         exit;

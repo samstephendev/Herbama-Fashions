@@ -37,7 +37,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             $res = $userModel->createAdmin($name, $email, $password, $currentAdminId);
             if ($res['ok']) {
-                Session::flash('success', "Admin user &quot;{$name}&quot; created successfully.");
+                Session::flash('success', 'Admin user "' . $name . '" created successfully.');
             } else {
                 Session::flash('error', $res['error'] ?? 'Could not create administrator.');
             }

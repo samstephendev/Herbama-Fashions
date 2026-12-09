@@ -108,6 +108,43 @@ if (!function_exists('getCheckoutCart')) {
     }
 }
 
+/**
+ * Helper: shipping estimate + best discount for the checkout summary.
+ * Uses the default saved address's country when there is one, otherwise India.
+ * The order itself is always re-priced server-side in OrderModel::createOrder().
+ */
+if (!function_exists('checkoutDiscountPreview')) {
+    function checkoutDiscountPreview(array $cartData, ?string $code, ?int $userId, UserModel $userModel, SettingModel $settingModel): array
+    {
+        $country = 'India';
+        if ($userId !== null) {
+            foreach ($userModel->getAddresses($userId) as $addr) {
+                $country = (string)$addr['country'];
+                if (!empty($addr['is_default'])) {
+                    break;
+                }
+            }
+        }
+
+        $subtotal = (float)$cartData['subtotal'];
+        $shipping = $settingModel->calculateShipping($country, $subtotal);
+
+        $lines = [];
+        foreach ($cartData['items'] as $item) {
+            $available = $item['available'] ?? $item['is_available'] ?? true;
+            if ($available) {
+                $lines[] = ['product_id' => (int)$item['product_id'], 'line_total' => (float)$item['line_total']];
+            }
+        }
+
+        $deal = (new OfferModel())->bestDiscount($lines, $subtotal, $shipping, $code);
+        $deal['shipping'] = $shipping;
+        $deal['country']  = $country;
+        $deal['total']    = max(0.0, round($subtotal + $shipping - (float)$deal['discount'], 2));
+        return $deal;
+    }
+}
+
 // ── Instantiate models ────────────────────────────────────────────────────────
 $cartModel    = new CartModel();
 $userModel    = new UserModel();
@@ -225,6 +262,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
+    // ── Action: Apply / Remove Coupon ─────────────────────────────────────────
+    if ($action === 'apply_coupon') {
+        $code = strtoupper(preg_replace('/\s+/', '', (string)($_POST['coupon_code'] ?? '')));
+        if ($code === '' || !preg_match('/^[A-Z0-9_-]{3,50}$/', $code)) {
+            Session::flash('error', 'Please enter a valid coupon code.');
+        } else {
+            $cartData = getCheckoutCart($userId);
+            $preview  = checkoutDiscountPreview($cartData, $code, $userId, $userModel, $settingModel);
+            if ($preview['code_applied']) {
+                $_SESSION['checkout_coupon'] = $code;
+                Session::flash('success', 'Coupon ' . $code . ' applied. You save ₹' . number_format($preview['discount'], 2) . '.');
+            } else {
+                unset($_SESSION['checkout_coupon']);
+                Session::flash('error', $preview['code_error'] ?? 'This coupon cannot be applied.');
+            }
+        }
+        header('Location: ' . url('/checkout.php'));
+        exit;
+    }
+
+    if ($action === 'remove_coupon') {
+        unset($_SESSION['checkout_coupon']);
+        Session::flash('info', 'Coupon removed.');
+        header('Location: ' . url('/checkout.php'));
+        exit;
+    }
+
     // ── Action: Place Order ───────────────────────────────────────────────────
     if ($action === 'place_order') {
         // Re-fetch cart server-side — NEVER trust POST amounts
@@ -295,7 +359,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $userId,
             $addressData,
             $cartData['items'],
-            ['customization_notes' => $customNotes]
+            [
+                'customization_notes' => $customNotes,
+                'coupon_code'         => (string)($_SESSION['checkout_coupon'] ?? ''),
+            ]
         );
 
         if (!$result['ok']) {
@@ -308,6 +375,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($userId === null) {
             unset($_SESSION['cart']);
         }
+        unset($_SESSION['checkout_coupon']);
         $publicOrderId = $result['public_order_id'];
         $_SESSION['last_placed_order_id'] = $publicOrderId;
 
@@ -351,6 +419,15 @@ foreach ($addresses as $addr) {
 }
 if ($defaultAddressId === 0 && !empty($addresses)) {
     $defaultAddressId = (int) $addresses[0]['id'];
+}
+
+// Discount + shipping preview for the order summary
+$appliedCoupon = isset($_SESSION['checkout_coupon']) ? (string)$_SESSION['checkout_coupon'] : null;
+$deal = checkoutDiscountPreview($cartData, $appliedCoupon, $userId, $userModel, $settingModel);
+$couponNotice = null;
+if ($appliedCoupon !== null && !$deal['code_applied']) {
+    // Cart changed and the saved coupon no longer qualifies
+    $couponNotice = $deal['code_error'];
 }
 
 // Shipping label
@@ -629,6 +706,33 @@ require_once APP_ROOT . '/includes/header.php';
 
                 <div class="summary-divider"></div>
 
+                <!-- Coupon -->
+                <div class="summary-coupon">
+                    <?php if ($appliedCoupon !== null && $deal['code_applied']): ?>
+                        <form method="POST" action="<?= e(url('/checkout.php')) ?>" class="summary-coupon__applied">
+                            <?= csrf_field() ?>
+                            <input type="hidden" name="action" value="remove_coupon">
+                            <span>Coupon <strong><?= e($appliedCoupon) ?></strong> applied</span>
+                            <button type="submit" class="summary-coupon__remove">Remove</button>
+                        </form>
+                    <?php else: ?>
+                        <form method="POST" action="<?= e(url('/checkout.php')) ?>" class="summary-coupon__form">
+                            <?= csrf_field() ?>
+                            <input type="hidden" name="action" value="apply_coupon">
+                            <label for="coupon-code-input" class="sr-only">Coupon code</label>
+                            <input type="text" name="coupon_code" id="coupon-code-input" class="form-input"
+                                   placeholder="Coupon code" autocomplete="off" maxlength="50"
+                                   style="text-transform:uppercase;">
+                            <button type="submit" class="btn-secondary">Apply</button>
+                        </form>
+                        <?php if ($couponNotice !== null): ?>
+                            <div class="summary-coupon__note"><?= e($couponNotice) ?></div>
+                        <?php endif; ?>
+                    <?php endif; ?>
+                </div>
+
+                <div class="summary-divider"></div>
+
                 <!-- Totals -->
                 <div class="summary-totals">
                     <div class="summary-row">
@@ -638,22 +742,21 @@ require_once APP_ROOT . '/includes/header.php';
                     <div class="summary-row">
                         <span>Shipping</span>
                         <span class="shipping-label">
-                            <?php
-                            // Determine shipping display based on user's addresses or lack thereof
-                            // We show 'Free' for India and a note for UAE
-                            $hasUaeAddress = false;
-                            foreach ($addresses as $a) {
-                                if (strtolower($a['country']) === 'uae') {
-                                    $hasUaeAddress = true;
-                                    break;
-                                }
-                            }
-                            ?>
-                            🚚 Free for India
+                            <?php if ((float)$deal['shipping'] <= 0): ?>
+                                🚚 Free
+                            <?php else: ?>
+                                ₹<?= number_format((float)$deal['shipping'], 2) ?>
+                            <?php endif; ?>
                         </span>
                     </div>
+                    <?php if ((float)$deal['discount'] > 0 && $deal['offer'] !== null): ?>
+                    <div class="summary-row summary-row--discount">
+                        <span><?= e(!empty($deal['offer']['code']) ? 'Coupon ' . $deal['offer']['code'] : $deal['offer']['title']) ?></span>
+                        <span>−₹<?= number_format((float)$deal['discount'], 2) ?></span>
+                    </div>
+                    <?php endif; ?>
                     <div class="summary-shipping-note">
-                        International shipping for UAE/Dubai is calculated on confirmation.
+                        Shipping shown for <?= e($deal['country']) ?>; it is recalculated for your delivery address when you place the order.
                     </div>
                 </div>
 
@@ -661,7 +764,7 @@ require_once APP_ROOT . '/includes/header.php';
 
                 <div class="summary-total-row">
                     <span class="summary-total-label">Estimated Total</span>
-                    <span class="summary-total-amount">₹<?= number_format((float)$cartData['subtotal'], 2) ?></span>
+                    <span class="summary-total-amount">₹<?= number_format((float)$deal['total'], 2) ?></span>
                 </div>
 
                 <!-- Payment Note -->
@@ -813,6 +916,14 @@ require_once APP_ROOT . '/includes/header.php';
 .summary-item__price       { font-size: .9rem; font-weight: 700; color: var(--color-dark); flex-shrink: 0; }
 .summary-divider           { border: none; border-top: 1.5px solid #f0e4ea; margin: 1rem 0; }
 .summary-totals            { display: flex; flex-direction: column; gap: .5rem; }
+.summary-coupon__form      { display: flex; gap: .5rem; }
+.summary-coupon__form .form-input { flex: 1; min-width: 0; }
+.summary-coupon__applied   { display: flex; justify-content: space-between; align-items: center; gap: .5rem;
+                             font-size: .85rem; color: #1a7d44; }
+.summary-coupon__remove    { background: none; border: none; padding: 0; color: var(--color-maroon);
+                             font-size: .8rem; font-weight: 600; text-decoration: underline; cursor: pointer; }
+.summary-coupon__note      { font-size: .76rem; color: #b3261e; margin-top: .35rem; }
+.summary-row--discount     { color: #1a7d44; font-weight: 600; }
 .summary-row               { display: flex; justify-content: space-between; font-size: .9rem; color: var(--color-dark); }
 .shipping-label            { color: #1a7d44; font-weight: 600; }
 .summary-shipping-note     { font-size: .76rem; color: var(--color-dark-muted); margin-top: .25rem; text-align: right; }

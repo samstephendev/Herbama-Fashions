@@ -22,8 +22,8 @@ if (Session::isLoggedIn()) {
 $userModel = new UserModel();
 
 // ── Token/email come from query string on GET, from hidden fields on POST ────
-$email    = Sanitize::email($_REQUEST['email'] ?? '');
-$rawToken = Sanitize::text($_REQUEST['token']  ?? '');
+$email    = Sanitize::email($_REQUEST['email'] ?? '') ?? '';
+$rawToken = Sanitize::string($_REQUEST['token']  ?? '');
 
 // Flags
 $tokenValid   = false;
@@ -39,12 +39,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
 
     // 2. Re-read credentials from hidden POST fields
-    $email    = Sanitize::email($_POST['email'] ?? '');
-    $rawToken = Sanitize::text($_POST['token']  ?? '');
+    $email    = Sanitize::email($_POST['email'] ?? '') ?? '';
+    $rawToken = Sanitize::string($_POST['token']  ?? '');
 
     // 3. Collect passwords
-    $newPassword     = $_POST['new_password']     ?? '';
-    $confirmPassword = $_POST['confirm_password'] ?? '';
+    $newPassword     = (is_string($_POST['new_password'] ?? null) ? $_POST['new_password'] : '');
+    $confirmPassword = (is_string($_POST['confirm_password'] ?? null) ? $_POST['confirm_password'] : '');
 
     $postErrors = [];
 

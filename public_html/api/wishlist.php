@@ -10,7 +10,7 @@ require_once dirname(__DIR__, 2) . '/app/config/bootstrap.php';
 header('Content-Type: application/json; charset=utf-8');
 
 if (!Session::isLoggedIn()) {
-    echo json_encode(['ok' => false, 'redirect' => '/login.php']);
+    echo json_encode(['ok' => false, 'redirect' => url('/login.php')]);
     exit;
 }
 

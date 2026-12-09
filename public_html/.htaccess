@@ -134,6 +134,6 @@ Options -ExecCGI
 </IfModule>
 
 # ── Custom error pages ────────────────────────────────────────────────────────
-ErrorDocument 403 /public/pages/error.php?code=403
-ErrorDocument 404 /public/pages/error.php?code=404
-ErrorDocument 500 /public/pages/error.php?code=500
+# The previous ErrorDocument lines pointed at /public/pages/error.php, which does not
+# exist, so every 403/404/500 produced a second error. Apache's default pages are used
+# until a real error page is added (e.g. ErrorDocument 404 /404.php).

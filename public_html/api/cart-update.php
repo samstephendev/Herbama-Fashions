@@ -42,7 +42,7 @@ if (!hash_equals(CSRF::token(), (string) $submittedCsrf)) {
 }
 
 // ── Rotate CSRF token after validation (double-submit protection) ─────────────
-CSRF::rotate();
+// Token is session-scoped (no per-request rotation); still returned for the client.
 $newCsrfToken = CSRF::token(); // Fresh token to return to client
 
 // ── Read action ───────────────────────────────────────────────────────────────

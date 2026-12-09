@@ -56,7 +56,7 @@ if (!hash_equals(CSRF::token(), (string) $submittedCsrf)) {
 }
 
 // ── Rotate CSRF token after successful validation ─────────────────────────────
-CSRF::rotate();
+// Token is session-scoped (no per-request rotation); still returned for the client.
 $newCsrfToken = CSRF::token();
 
 // ── Read and validate product_id ──────────────────────────────────────────────

@@ -38,8 +38,12 @@ class Session
         // ── Idle timeout check ───────────────────────────────────────────────
         if (isset($_SESSION['_last_activity'])) {
             if (time() - $_SESSION['_last_activity'] > SESSION_LIFETIME) {
+                // Expired: wipe it, then start a brand-new session so this request's
+                // CSRF token, flash messages and cart writes are actually saved.
                 self::destroy();
-                return;
+                session_id(session_create_id());
+                session_start();
+                self::$started = true;
             }
         }
         $_SESSION['_last_activity'] = time();
@@ -62,6 +66,7 @@ class Session
     {
         // Regenerate session ID on privilege change (prevents session fixation)
         session_regenerate_id(true);
+        unset($_SESSION['_csrf_token']); // fresh CSRF token for the new privilege level
         $_SESSION['user_id']   = (int) $user['id'];
         $_SESSION['user_role'] = $user['role'];        // 'customer' | 'admin'
         $_SESSION['user_name'] = $user['full_name'];

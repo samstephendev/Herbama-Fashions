@@ -43,8 +43,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = trim($_POST['action'] ?? '');
 
     if ($action === 'mark_paid') {
-        $paymentRef = trim($_POST['payment_ref'] ?? '');
-        $note       = trim($_POST['note'] ?? 'Payment confirmed manually by admin.');
+        // Trimmed to the column sizes (payment_ref 255, note 500) so long input can't fail the save
+        $paymentRef = mb_substr(trim((string)($_POST['payment_ref'] ?? '')), 0, 255);
+        $note       = mb_substr(trim((string)($_POST['note'] ?? 'Payment confirmed manually by admin.')), 0, 500);
 
         $res = $orderModel->markPaid($orderId, $adminId, $paymentRef ?: null, $note);
         if ($res['ok']) {
@@ -57,12 +58,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($action === 'update_status') {
-        $newStatus = trim($_POST['status'] ?? '');
-        $note      = trim($_POST['note'] ?? '');
+        $newStatus = trim((string)($_POST['status'] ?? ''));
+        $note      = mb_substr(trim((string)($_POST['note'] ?? '')), 0, 500);
 
         if ($newStatus !== '') {
-            $orderModel->updateStatus($orderId, $newStatus, $adminId, $note ?: null);
-            Session::flash('success', "Status changed to &quot;{$newStatus}&quot;.");
+            $res = $orderModel->updateStatus($orderId, $newStatus, $adminId, $note ?: null);
+            if ($res['ok']) {
+                Session::flash('success', 'Status changed to "' . $newStatus . '".');
+            } else {
+                Session::flash('error', $res['error'] ?? 'Could not update the order status.');
+            }
         }
         header('Location: ' . url('/admin/order-detail.php?id=' . $orderId));
         exit;
@@ -272,7 +277,7 @@ require_once APP_ROOT . '/includes/admin-header.php';
     <!-- Right Column: Actions, WhatsApp & Customer -->
     <div>
         <!-- Mark as Paid Action Card (if not yet paid) -->
-        <?php if ($order['payment_status'] !== 'paid'): ?>
+        <?php if ($order['payment_status'] !== 'paid' && $order['status'] !== 'cancelled'): ?>
         <div class="card" style="border:2px solid #27ae60;background:#fcfdfc;">
             <h3 style="font-size:1.05rem;color:#27ae60;margin:0 0 0.5rem;display:flex;align-items:center;gap:0.4rem;">
                 <span>💳</span> Mark Order as Paid
@@ -333,7 +338,9 @@ require_once APP_ROOT . '/includes/admin-header.php';
                     <select name="status" class="form-control">
                         <option value="confirmed"       <?= $order['status'] === 'confirmed' ? 'selected' : '' ?>>Confirmed</option>
                         <option value="payment_pending" <?= $order['status'] === 'payment_pending' ? 'selected' : '' ?>>Payment Pending</option>
-                        <option value="paid"            <?= $order['status'] === 'paid' ? 'selected' : '' ?>>Paid</option>
+                        <?php if ($order['status'] === 'paid'): ?>
+                        <option value="paid" selected>Paid</option>
+                        <?php endif; ?>
                         <option value="packed"          <?= $order['status'] === 'packed' ? 'selected' : '' ?>>Packed</option>
                         <option value="dispatched"      <?= $order['status'] === 'dispatched' ? 'selected' : '' ?>>Dispatched</option>
                         <option value="delivered"       <?= $order['status'] === 'delivered' ? 'selected' : '' ?>>Delivered</option>

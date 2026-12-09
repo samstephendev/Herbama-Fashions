@@ -213,7 +213,7 @@ $fbUrl    = (string)$settingModel->get('facebook_url', 'https://facebook.com/her
 </div>
 
 <!-- ── 5. Global Vanilla JS ──────────────────────────────────────────────── -->
-<script src="<?= asset('js/main.js') ?>"></script>
+<script src="<?= e(asset('js/main.js') . '?v=' . (@filemtime(BASE_ROOT . '/public_html/assets/js/main.js') ?: '1')) ?>"></script>
 <?php if (isset($extraScripts)) echo $extraScripts; ?>
 
 </body>

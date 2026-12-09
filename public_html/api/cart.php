@@ -41,7 +41,7 @@ try {
         // Session-based cart for guest users — validate stock from DB
         $prodModel = new ProductModel();
         $varData   = $prodModel->getVariantWithProduct($variantId);
-        if (!$varData || (int)$varData['product_id'] !== $productId || !(int)$varData['is_active']) {
+        if (!$varData || (int)$varData['product_id'] !== $productId || !(int)$varData['variant_active'] || !(int)$varData['product_active']) {
             echo json_encode(['ok' => false, 'error' => 'This product or variant is no longer available.']);
             exit;
         }

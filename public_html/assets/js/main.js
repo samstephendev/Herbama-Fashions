@@ -112,6 +112,11 @@
     // Debounced Live Search
     if (searchInput && searchResults) {
         let debounceTimer = null;
+        // Escape text before putting it into innerHTML (product names, the typed query).
+        const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[ch]));
+
         searchInput.addEventListener('input', () => {
             clearTimeout(debounceTimer);
             const query = searchInput.value.trim();
@@ -122,7 +127,7 @@
                     .then(res => res.json())
                     .then(data => {
                         if (!data.items || data.items.length === 0) {
-                            searchResults.innerHTML = `<p style="padding:1rem 0; color:var(--color-dark-muted); font-size:0.9rem;">No products found for "${query}". Try searching for frocks, kurti or dungarees.</p>`;
+                            searchResults.innerHTML = `<p style="padding:1rem 0; color:var(--color-dark-muted); font-size:0.9rem;">No products found for "${escapeHtml(query)}". Try searching for frocks, kurti or dungarees.</p>`;
                             return;
                         }
 
@@ -131,10 +136,10 @@
                             const imgSrc = item.primary_image ? (item.primary_image.startsWith('http') || item.primary_image.startsWith('/') ? item.primary_image : `${baseUrl}/${item.primary_image.replace(/^\//, '')}`) : `${baseUrl}/assets/images/placeholder.svg`;
                             html += `
                                 <a href="${baseUrl}/product.php?slug=${encodeURIComponent(item.slug)}" style="display:flex; align-items:center; gap:0.75rem; padding:0.5rem; border-radius:8px; background:var(--color-blush-card); text-decoration:none;">
-                                    <img src="${imgSrc}" style="width:44px; height:44px; object-fit:cover; border-radius:6px;" alt="${item.name}">
+                                    <img src="${escapeHtml(imgSrc)}" style="width:44px; height:44px; object-fit:cover; border-radius:6px;" alt="${escapeHtml(item.name)}">
                                     <div style="flex:1;">
-                                        <div style="font-weight:600; font-size:0.9rem; color:var(--color-maroon);">${item.name}</div>
-                                        <div style="font-size:0.8rem; color:var(--color-dark-muted);">₹${Number(item.base_price).toLocaleString('en-IN')} &bull; ${item.category_name || ''}</div>
+                                        <div style="font-weight:600; font-size:0.9rem; color:var(--color-maroon);">${escapeHtml(item.name)}</div>
+                                        <div style="font-size:0.8rem; color:var(--color-dark-muted);">₹${Number(item.base_price).toLocaleString('en-IN')} &bull; ${escapeHtml(item.category_name || '')}</div>
                                     </div>
                                     <span style="font-size:0.8rem; font-weight:600; color:var(--color-gold-dark);">View &rarr;</span>
                                 </a>

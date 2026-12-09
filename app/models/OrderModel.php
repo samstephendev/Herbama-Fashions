@@ -151,39 +151,32 @@ class OrderModel
             $appliedOfferId = null;
             $appliedCouponCode = null;
 
-            // Optional coupon processing
-            if (!empty($options['coupon_code'])) {
-                $couponCode = strtoupper(trim((string)$options['coupon_code']));
-                $offerStmt = $this->db->prepare(
-                    'SELECT * FROM offers
-                     WHERE code = :code AND is_active = 1
-                       AND (starts_at IS NULL OR starts_at <= NOW())
-                       AND (ends_at IS NULL OR ends_at >= NOW())
-                       AND (usage_limit IS NULL OR usage_count < usage_limit)
-                     LIMIT 1
-                     FOR UPDATE'
-                );
-                $offerStmt->execute([':code' => $couponCode]);
-                $offer = $offerStmt->fetch();
+            // Best discount: the customer's coupon (if valid) or an automatic offer,
+            // applied only to the items the offer covers. Offer rows are locked so
+            // usage limits hold under concurrent checkouts.
+            $couponCode = strtoupper(trim((string)($options['coupon_code'] ?? '')));
+            $offerModel = new OfferModel();
+            $deal = $offerModel->bestDiscount(
+                array_map(static fn($pi) => ['product_id' => $pi['product_id'], 'line_total' => $pi['line_total']], $preparedItems),
+                $subtotal,
+                $shippingCharge,
+                $couponCode !== '' ? $couponCode : null,
+                true
+            );
 
-                if ($offer && $subtotal >= (float)$offer['min_order_value']) {
-                    if ($offer['type'] === 'percent') {
-                        $discountAmount = round(($subtotal * (float)$offer['value']) / 100, 2);
-                        if ($offer['max_discount'] !== null && $discountAmount > (float)$offer['max_discount']) {
-                            $discountAmount = (float)$offer['max_discount'];
-                        }
-                    } elseif ($offer['type'] === 'fixed_amount') {
-                        $discountAmount = min($subtotal, (float)$offer['value']);
-                    } elseif ($offer['type'] === 'free_shipping') {
-                        $discountAmount = $shippingCharge;
-                    }
-                    $appliedOfferId = (int)$offer['id'];
-                    $appliedCouponCode = $couponCode;
+            if ($couponCode !== '' && !$deal['code_applied'] && $deal['code_error'] !== null
+                && !str_starts_with($deal['code_error'], 'A better automatic offer')) {
+                $this->db->rollBack();
+                return ['ok' => false, 'error' => $deal['code_error'] . ' Remove the coupon to continue.'];
+            }
 
-                    // Increment coupon usage
-                    $this->db->prepare('UPDATE offers SET usage_count = usage_count + 1 WHERE id = :id')
-                        ->execute([':id' => $appliedOfferId]);
-                }
+            if ($deal['offer'] !== null && $deal['discount'] > 0) {
+                $discountAmount    = (float)$deal['discount'];
+                $appliedOfferId    = (int)$deal['offer']['id'];
+                $appliedCouponCode = $deal['offer']['code'] !== null ? (string)$deal['offer']['code'] : null;
+
+                $this->db->prepare('UPDATE offers SET usage_count = usage_count + 1 WHERE id = :id')
+                    ->execute([':id' => $appliedOfferId]);
             }
 
             $total = max(0.00, round($subtotal + $shippingCharge - $discountAmount, 2));
@@ -277,6 +270,8 @@ class OrderModel
                 'public_order_id'     => $publicOrderId,
                 'ship_name'           => $shippingAddr['recipient_name'],
                 'ship_phone'          => $shippingAddr['phone'],
+                'ship_line1'          => $shippingAddr['line1'],
+                'ship_line2'          => $shippingAddr['line2'] ?? '',
                 'ship_city'           => $shippingAddr['city'],
                 'ship_state'          => $shippingAddr['state'],
                 'ship_pincode'        => $shippingAddr['pincode'],
@@ -284,7 +279,9 @@ class OrderModel
                 'subtotal'            => $subtotal,
                 'shipping_charge'     => $shippingCharge,
                 'discount_amount'     => $discountAmount,
+                'coupon_code'         => $appliedCouponCode,
                 'total'               => $total,
+                'notes'               => $custNotes,
                 'is_customized'       => $isCustomized,
                 'customization_notes' => $customNotes,
             ];
@@ -351,6 +348,11 @@ class OrderModel
             if ($order['payment_status'] === 'paid') {
                 $this->db->rollBack();
                 return ['ok' => false, 'error' => 'This order is already marked as paid.'];
+            }
+
+            if ($order['status'] === 'cancelled') {
+                $this->db->rollBack();
+                return ['ok' => false, 'error' => 'This order is cancelled. Re-open it before marking it as paid.'];
             }
 
             // Fetch order items, verify stock availability with FOR UPDATE lock, and deduct stock
@@ -500,27 +502,93 @@ class OrderModel
     // ══════════════════════════════════════════════════════════════════════════
 
     /**
-     * Transition order status (e.g. packed, dispatched, delivered, cancelled).
+     * Transition order status (e.g. confirmed, packed, dispatched, delivered, cancelled).
+     *
+     * Rules that keep stock, payments and coupon usage consistent:
+     *  - 'paid' cannot be set here: payments go through markPaid(), which deducts stock.
+     *  - Cancelling an order that was paid puts its stock back.
+     *  - Cancelling frees its coupon use; re-opening a cancelled order takes it again.
+     *  - Re-opening a cancelled paid order deducts its stock again (fails if stock is short).
+     *
+     * @return array{ok: bool, error?: string}
      */
-    public function updateStatus(int $orderId, string $newStatus, int $adminId, ?string $note = null): bool
+    public function updateStatus(int $orderId, string $newStatus, int $adminId, ?string $note = null): array
     {
         $allowed = ['placed', 'confirmed', 'payment_pending', 'paid', 'packed', 'dispatched', 'delivered', 'cancelled'];
         if (!in_array($newStatus, $allowed, true)) {
-            throw new \InvalidArgumentException("Invalid order status: {$newStatus}");
+            return ['ok' => false, 'error' => 'Invalid order status.'];
         }
 
         $this->db->beginTransaction();
         try {
-            $stmt = $this->db->prepare('SELECT status, public_order_id FROM orders WHERE id = :id FOR UPDATE');
+            $stmt = $this->db->prepare(
+                'SELECT status, payment_status, offer_id, public_order_id FROM orders WHERE id = :id FOR UPDATE'
+            );
             $stmt->execute([':id' => $orderId]);
             $order = $stmt->fetch();
 
             if (!$order) {
                 $this->db->rollBack();
-                return false;
+                return ['ok' => false, 'error' => 'Order not found.'];
             }
 
             $fromStatus = $order['status'];
+            if ($fromStatus === $newStatus) {
+                $this->db->rollBack();
+                return ['ok' => true];
+            }
+
+            if ($newStatus === 'paid') {
+                $this->db->rollBack();
+                return ['ok' => false, 'error' => 'Use the "Mark as Paid" button to confirm payment (it also deducts stock).'];
+            }
+
+            $isPaid      = ($order['payment_status'] === 'paid');
+            $cancelling  = ($newStatus === 'cancelled' && $fromStatus !== 'cancelled');
+            $reopening   = ($fromStatus === 'cancelled' && $newStatus !== 'cancelled');
+
+            if ($isPaid && ($cancelling || $reopening)) {
+                $itemsStmt = $this->db->prepare(
+                    'SELECT variant_id, quantity, product_name FROM order_items WHERE order_id = :oid'
+                );
+                $itemsStmt->execute([':oid' => $orderId]);
+                foreach ($itemsStmt->fetchAll() as $item) {
+                    if (empty($item['variant_id'])) {
+                        continue;
+                    }
+                    $vid = (int)$item['variant_id'];
+                    $qty = (int)$item['quantity'];
+
+                    if ($cancelling) {
+                        // Paid orders had their stock deducted: put it back.
+                        $this->db->prepare('UPDATE product_variants SET stock_qty = stock_qty + :qty WHERE id = :vid')
+                            ->execute([':qty' => $qty, ':vid' => $vid]);
+                    } else {
+                        $vStmt = $this->db->prepare('SELECT stock_qty FROM product_variants WHERE id = :vid FOR UPDATE');
+                        $vStmt->execute([':vid' => $vid]);
+                        $avail = (int)($vStmt->fetchColumn() ?: 0);
+                        if ($avail < $qty) {
+                            $this->db->rollBack();
+                            return [
+                                'ok'    => false,
+                                'error' => "Cannot re-open this paid order: only {$avail} in stock for '{$item['product_name']}' (needs {$qty}).",
+                            ];
+                        }
+                        $this->db->prepare('UPDATE product_variants SET stock_qty = stock_qty - :qty WHERE id = :vid')
+                            ->execute([':qty' => $qty, ':vid' => $vid]);
+                    }
+                }
+            }
+
+            if (!empty($order['offer_id'])) {
+                if ($cancelling) {
+                    $this->db->prepare('UPDATE offers SET usage_count = GREATEST(usage_count, 1) - 1 WHERE id = :id')
+                        ->execute([':id' => (int)$order['offer_id']]);
+                } elseif ($reopening) {
+                    $this->db->prepare('UPDATE offers SET usage_count = usage_count + 1 WHERE id = :id')
+                        ->execute([':id' => (int)$order['offer_id']]);
+                }
+            }
 
             $this->db->prepare('UPDATE orders SET status = :status, updated_at = NOW() WHERE id = :id')
                 ->execute([':status' => $newStatus, ':id' => $orderId]);
@@ -544,13 +612,13 @@ class OrderModel
             ], $adminId, 'orders', $orderId);
 
             $this->db->commit();
-            return true;
+            return ['ok' => true];
         } catch (\Throwable $e) {
             if ($this->db->inTransaction()) {
                 $this->db->rollBack();
             }
             error_log('[OrderModel] updateStatus exception: ' . $e->getMessage());
-            return false;
+            return ['ok' => false, 'error' => 'Database error while updating the order status.'];
         }
     }
 
