@@ -46,8 +46,8 @@ require_once APP_ROOT . '/includes/header.php';
     <!-- Search Bar -->
     <div style="max-width: 600px; margin: 1.5rem auto 2.5rem;">
         <form action="/search.php" method="GET" style="display:flex; gap:0.5rem; background:#FFFFFF; padding:6px; border-radius:9999px; border:1.5px solid var(--color-gold); box-shadow:var(--shadow-sm);">
-            <input type="search" name="q" value="<?= e($query) ?>" placeholder="Search for frocks, kurta pyjama, lehengas, shorts..." style="flex:1; border:none; outline:none; padding:0.6rem 1.25rem; border-radius:9999px; font-size:1rem;" required>
-            <button type="submit" class="btn-pill btn-pill-primary" style="padding:0.6rem 1.5rem;">Search</button>
+            <input type="search" name="q" value="<?= e($query) ?>" placeholder="Search for frocks, kurta pyjama, lehengas, shorts..." style="flex:1; min-width:0; border:none; outline:none; padding:0.6rem 1.25rem; border-radius:9999px; font-size:1rem;" required>
+            <button type="submit" class="btn-pill btn-pill-primary" style="padding:0.6rem 1.5rem; flex-shrink:0;">Search</button>
         </form>
     </div>
 

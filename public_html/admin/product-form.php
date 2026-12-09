@@ -252,7 +252,7 @@ require_once APP_ROOT . '/includes/admin-header.php';
     <?= csrf_field() ?>
     <input type="hidden" name="sub_action" value="save_product">
 
-    <div style="display:grid;grid-template-columns:2fr 1fr;gap:1.5rem;">
+    <div class="admin-split" style="display:grid;grid-template-columns:2fr 1fr;gap:1.5rem;">
 
         <!-- Left Column: Primary Details -->
         <div>
@@ -354,7 +354,7 @@ require_once APP_ROOT . '/includes/admin-header.php';
                 </div>
 
                 <?php if (!empty($images)): ?>
-                <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:1rem;margin-top:1.5rem;">
+                <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(120px,100%),1fr));gap:1rem;margin-top:1.5rem;">
                     <?php foreach ($images as $img): ?>
                     <div style="border:1.5px solid <?= $img['is_primary'] ? 'var(--admin-maroon)' : '#e0d4dd' ?>;border-radius:8px;padding:0.5rem;text-align:center;background:#fff;position:relative;">
                         <?php if ($img['is_primary']): ?>
@@ -453,7 +453,7 @@ require_once APP_ROOT . '/includes/admin-header.php';
                 <!-- Add Variant Sub-form -->
                 <div style="background:#fdf9fa;border:1.5px dashed var(--admin-border);padding:1rem;border-radius:8px;">
                     <h3 style="font-size:0.95rem;margin:0 0 0.75rem;color:var(--admin-maroon);font-family:var(--font-heading);">+ Add New Variant</h3>
-                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr)) auto;gap:0.75rem;align-items:flex-end;">
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:0.75rem;align-items:flex-end;">
                         <div>
                             <label class="form-label" style="font-size:0.75rem;">Age / Size *</label>
                             <input type="text" form="add-variant-form" name="age_label" class="form-control" placeholder="e.g. 1-2Y" required>

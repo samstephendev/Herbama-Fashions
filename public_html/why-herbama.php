@@ -22,7 +22,7 @@ require_once APP_ROOT . '/includes/header.php';
 </div>
 
 <div class="container" style="max-width:960px; padding-bottom: 4rem;">
-    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:1.5rem;">
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap:1.5rem;">
         
         <div style="background:#FFFFFF; border:1px solid var(--color-border); border-radius:16px; padding:1.75rem; box-shadow:var(--shadow-sm);">
             <div style="font-size:2.2rem; margin-bottom:0.75rem;">🌿</div>

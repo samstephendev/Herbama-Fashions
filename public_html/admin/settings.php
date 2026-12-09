@@ -60,7 +60,7 @@ require_once APP_ROOT . '/includes/admin-header.php';
 <form method="POST" action="<?= e(url('/admin/settings.php')) ?>">
     <?= csrf_field() ?>
 
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;">
+    <div class="admin-split" style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;">
 
         <!-- Left: Payment & Communication -->
         <div>

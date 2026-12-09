@@ -359,7 +359,7 @@ textarea:focus-visible {
     transform: translateX(0);
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 1280px) {   /* matches where the full text menu takes over */
     .mobile-nav-drawer,
     .mobile-nav-overlay {
         display: none !important;
@@ -1486,4 +1486,375 @@ textarea:focus-visible {
     -webkit-overflow-scrolling: touch;
     border-radius: 8px;
     margin-bottom: 1rem;
+}
+
+
+/* ==========================================================================
+   FIT & SCROLLBAR FIXES (mobile-first)
+   Keeps the header, page content and scrollbar inside the visible screen on
+   every width from 320px phones to wide desktops.
+   ========================================================================== */
+
+/* Scrollbar: `overflow-x: hidden` on both html and body turns body into its own
+   scroll box, so its scrollbar can sit over (and hide) the right edge of the page
+   and sticky/fixed elements. `clip` cuts sideways overflow without that side effect. */
+@supports (overflow: clip) {
+    html,
+    body {
+        overflow-x: clip;
+    }
+}
+html {
+    overflow-y: auto;
+    scrollbar-gutter: stable;      /* page width doesn't jump when the scrollbar appears */
+}
+body {
+    overflow-y: visible;
+    min-width: 0;                  /* 320px floor caused sideways scroll on the narrowest phones */
+}
+
+/* Header: let the bar shrink instead of pushing icons off-screen */
+.navbar {
+    gap: 0.75rem;
+    min-width: 0;
+}
+.brand-logo {
+    min-width: 0;
+    flex-shrink: 1;
+}
+.brand-logo__text-group {
+    min-width: 0;
+}
+.brand-logo__title,
+.brand-logo__tagline {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.navbar-actions {
+    flex-shrink: 0;
+    gap: 0.25rem;
+}
+.navbar-actions > * {
+    margin: 0;                     /* gap already spaces the icons */
+}
+
+/* Phones: search, cart and menu stay in the bar; account, wishlist and admin
+   live in the slide-in menu (already linked there). */
+@media (max-width: 599px) {
+    .navbar {
+        padding-left: 0.75rem;
+        padding-right: 0.5rem;
+        gap: 0.5rem;
+    }
+    .nav-icon-btn--secondary {
+        display: none !important;
+    }
+    .brand-logo__title {
+        font-size: 1.05rem;
+    }
+    .brand-logo__tagline {
+        font-size: 8.5px;
+        letter-spacing: 1.2px;
+    }
+}
+@media (max-width: 359px) {
+    .nav-icon-btn,
+    .nav-mobile-toggle {
+        min-width: 40px;
+        width: 40px;
+    }
+}
+
+/* Laptops: the full text menu needs about 1280px; below that use the menu button */
+@media (max-width: 1279px) {
+    .nav-menu {
+        display: none !important;
+    }
+    .nav-mobile-toggle {
+        display: flex !important;
+    }
+}
+@media (min-width: 1280px) {
+    .nav-menu {
+        display: flex !important;
+        gap: 0.9rem;
+        min-width: 0;
+    }
+    .nav-mobile-toggle {
+        display: none !important;
+    }
+    .nav-link {
+        font-size: 0.9rem;
+    }
+}
+@media (min-width: 1280px) and (max-width: 1439px) {
+    .navbar {
+        gap: 0.6rem;
+    }
+    .nav-menu {
+        gap: 0.6rem;
+    }
+    .brand-logo__tagline {
+        display: none;
+    }
+}
+
+/* Product page: on phones the info column was sized to its widest line (~485px)
+   and ran off the screen. Make both columns take the screen width. */
+@media (max-width: 767px) {
+    .product-detail-layout {
+        align-items: stretch;
+    }
+    .product-gallery,
+    .product-info-col {
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+    }
+    .product-gallery {
+        top: auto;                 /* desktop sticky offset was pushing the photo 96px down over the title */
+    }
+}
+
+/* Delivery checker: keep the "Check" button beside the box instead of off-screen */
+.delivery-checker-form {
+    min-width: 0;
+}
+.delivery-checker-form .pincode-input {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+}
+.delivery-checker-form .btn-pill {
+    flex: 0 0 auto;
+}
+
+/* Contact page and two-column blocks: stack on smaller screens */
+@media (max-width: 899px) {
+    .contact-layout {
+        grid-template-columns: 1fr !important;
+    }
+}
+@media (max-width: 479px) {
+    .form-two-col {
+        grid-template-columns: 1fr !important;
+    }
+}
+.contact-layout > *,
+.form-two-col > * {
+    min-width: 0;
+}
+
+/* Storefront forms using .form-control (Contact page) had no styles, so inputs kept
+   the browser's fixed width and spilled out of the card. Same look as the sign-in form. */
+.form-group {
+    margin-bottom: 1.1rem;
+    min-width: 0;
+}
+.form-label {
+    display: block;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--color-dark);
+    margin-bottom: 0.4rem;
+}
+.form-label--required::after {
+    content: ' *';
+    color: var(--color-maroon);
+}
+.form-control {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    padding: 0.65rem 0.9rem;
+    border: 1.5px solid #e0d6dc;
+    border-radius: 8px;
+    background: #fff;
+    color: var(--color-dark);
+    outline: none;
+    transition: border-color 0.2s;
+}
+.form-control:focus {
+    border-color: var(--color-maroon);
+}
+textarea.form-control {
+    min-height: 120px;
+    resize: vertical;
+}
+
+/* Cart, checkout and account: grid columns were stretched by their widest content
+   (the cart table's 560px minimum, long checkout rows) and ran off phone screens. */
+.cart-layout > *,
+.checkout-grid > *,
+.two-col > * {
+    min-width: 0;
+}
+@media (max-width: 767px) {
+    .cart-table-wrapper .cart-table {
+        min-width: 0;              /* rows are stacked cards on phones */
+    }
+}
+@media (max-width: 900px) {
+    .cart-layout {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+}
+@media (max-width: 860px) {
+    .checkout-grid {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+}
+@media (max-width: 768px) {
+    .two-col {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+}
+.acct-card { overflow-wrap: anywhere; }
+
+/* Admin panel: two-column page layouts (form + list) stack on tablets and phones,
+   and wide tables scroll inside their card instead of pushing the page sideways. */
+.admin-split > * {
+    min-width: 0;
+}
+@media (max-width: 1100px) {
+    .admin-split {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+}
+.table-responsive {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+/* Admin top bar: on phones show just the page title and menu button */
+.admin-topbar {
+    gap: 0.75rem;
+    min-width: 0;
+}
+.topbar-left {
+    min-width: 0;
+}
+.topbar-title {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+@media (max-width: 599px) {
+    body .admin-topbar {
+        padding: 0 1rem;
+    }
+    .admin-topbar .topbar-title {
+        font-size: 1.1rem;
+    }
+    .admin-topbar .admin-profile-pill {
+        display: none;
+    }
+}
+
+/* Admin dashboard columns */
+.dashboard-grid > * {
+    min-width: 0;
+}
+@media (max-width: 1024px) {
+    .dashboard-grid {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+}
+.card-header {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+/* Hero slider dots: the 44px touch-target rule blew them up into large circles that
+   covered the "Shop" button on phones. Keep the small dots and a large invisible tap area. */
+.hero-dot {
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+}
+.hero-dot::before {
+    content: '';
+    position: absolute;
+    inset: -12px -6px;
+}
+@media (max-width: 767px) {
+    .hero-slide__inner {
+        padding-bottom: 3rem;      /* room for the dots under the button */
+    }
+    .hero-carousel__dots {
+        bottom: 14px;
+    }
+}
+
+/* WhatsApp button: lift it above the product page's sticky "Add to Cart / Buy Now" bar
+   on phones so it no longer covers "Buy Now". */
+@media (max-width: 900px) {
+    body.page-product-detail .floating-whatsapp {
+        bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+    }
+}
+@media (max-width: 599px) {
+    .floating-whatsapp {
+        right: 14px;
+    }
+}
+
+/* Collection filter sheet: an older side-drawer rule (top: 0; height: 100vh) mixed with
+   the bottom-sheet rule and left ~80px of "Filter By" showing over the products. */
+@media (max-width: 1023px) {
+    .filter-sidebar {
+        top: auto;
+        height: auto;
+        width: auto;
+    }
+}
+
+/* Closed menu drawer still cast its shadow onto the left edge of every page */
+.mobile-nav-drawer:not(.is-open) {
+    box-shadow: none;
+}
+
+/* Announcement bar: shrink the text on small phones and end it with "…" instead of cutting mid-word */
+@media (max-width: 767px) {
+    .announcement-bar__left {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+        min-width: 0;
+        max-width: 100%;
+    }
+    .announcement-bar__left span:last-child {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}
+@media (max-width: 419px) {
+    .announcement-bar {
+        font-size: 0.7rem;
+    }
+}
+
+/* Show the "Heramba Fashion" name on 360px phones too (the header now has room) */
+@media (min-width: 360px) {
+    .brand-logo__text-group {
+        display: flex !important;
+    }
+}
+@media (max-width: 399px) {
+    .brand-logo__title {
+        font-size: 0.95rem;
+    }
+    .brand-logo {
+        gap: 0.4rem;
+    }
+    .brand-logo__image {
+        width: 40px;
+        height: 40px;
+    }
 }
